@@ -1,0 +1,6 @@
+{
+  "name": "Pixora",
+  "description": "Hyperlocal marketplace, AI creative studio, and wedding pre-booking platform for custom photo frames, resin arts, pencil sketches, and personalized gifts in Tamil Nadu.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

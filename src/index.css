@@ -1,0 +1,155 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    --font-display: 'Fraunces', 'Noto Sans Tamil', Georgia, serif;
+    --font-sans: 'Plus Jakarta Sans', 'Noto Sans Tamil', system-ui, -apple-system, sans-serif;
+    --pixora-bg: #F6F7FB;
+    --pixora-surface: #FFFFFF;
+    --pixora-surface-elevated: rgba(255, 255, 255, 0.92);
+    --pixora-border: rgba(15, 23, 42, 0.08);
+    --pixora-text: #0F172A;
+    --pixora-muted: #64748B;
+    --pixora-shadow: 0 8px 30px rgba(15, 23, 42, 0.06);
+  }
+
+  .dark {
+    --pixora-bg: #0B0D14;
+    --pixora-surface: rgba(22, 26, 38, 0.85);
+    --pixora-surface-elevated: rgba(22, 26, 38, 0.94);
+    --pixora-border: rgba(255, 255, 255, 0.08);
+    --pixora-text: #F4F6FA;
+    --pixora-muted: #9AA3B2;
+    --pixora-shadow: 0 18px 48px rgba(0, 0, 0, 0.36);
+  }
+
+  html {
+    font-family: var(--font-sans);
+    background-color: var(--pixora-bg);
+    color: var(--pixora-text);
+    scroll-behavior: smooth;
+  }
+
+  body {
+    background-color: var(--pixora-bg);
+    color: var(--pixora-text);
+    min-height: 100dvh;
+    overflow-x: hidden;
+  }
+
+  .dark body {
+    letter-spacing: 0.006em;
+  }
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.pixora-gradient {
+  background-image: linear-gradient(135deg, #FF4B91 0%, #8B5CF6 100%);
+}
+
+.pixora-gradient-light {
+  background-image: linear-gradient(135deg, #E11D48 0%, #7C3AED 100%);
+}
+
+.pixora-text-gradient {
+  background-image: linear-gradient(135deg, #E11D48 0%, #7C3AED 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.dark .pixora-text-gradient {
+  background-image: linear-gradient(135deg, #FF4B91 0%, #8B5CF6 100%);
+}
+
+.pixora-vip-gradient {
+  background-image: linear-gradient(90deg, #F59E0B, #FDE047);
+}
+
+.pixora-card {
+  background-color: var(--pixora-surface);
+  border: 1px solid var(--pixora-border);
+  box-shadow: var(--pixora-shadow);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+
+.pixora-glass-bar {
+  background-color: var(--pixora-surface-elevated);
+  border-color: var(--pixora-border);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes pixora-shimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+
+.pixora-skeleton {
+  background: linear-gradient(90deg, rgba(148, 163, 184, 0.1) 25%, rgba(148, 163, 184, 0.22) 50%, rgba(148, 163, 184, 0.1) 75%);
+  background-size: 200% 100%;
+  animation: pixora-shimmer 1.5s ease-in-out infinite;
+}
+
+@keyframes pixora-fade-up {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.pixora-enter {
+  animation: pixora-fade-up 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes pixora-toast-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 16px, 0) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.pixora-toast {
+  animation: pixora-toast-in 0.24s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pixora-enter,
+  .pixora-toast,
+  .pixora-skeleton {
+    animation: none;
+  }
+  html {
+    scroll-behavior: auto;
+  }
+}
+
+.pb-safe {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+}
