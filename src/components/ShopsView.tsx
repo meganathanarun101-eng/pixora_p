@@ -169,6 +169,11 @@ export const ShopsView: React.FC<ShopsViewProps> = ({
           </span>
         </div>
 
+        {shopProducts.length === 0 ? (
+          <div className="pixora-card rounded-3xl py-12 px-6 text-center text-sm text-slate-500 dark:text-[#9AA3B2]">
+            No products are currently listed for {selectedShop.name}. Check back soon or browse another partner studio.
+          </div>
+        ) : (
         <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {shopProducts.map((product) => {
             const finalPrice = session.isVip ? Math.round(product.price * 0.85) : product.price;
@@ -201,6 +206,7 @@ export const ShopsView: React.FC<ShopsViewProps> = ({
             );
           })}
         </div>
+        )}
       </section>
     </div>
   );

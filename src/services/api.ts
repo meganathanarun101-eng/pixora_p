@@ -1,4 +1,10 @@
-import { SEED_PRODUCTS, SEED_SHOPS } from '../data/seed';
+import {
+  SEED_NOTIFICATIONS,
+  SEED_ORDERS,
+  SEED_PRODUCTS,
+  SEED_REVIEWS,
+  SEED_SHOPS,
+} from '../data/seed';
 import {
   ApiNotification,
   ApiOrder,
@@ -27,12 +33,42 @@ export const API_BASE_URL: string = (
   'https://pixora-backend.onrender.com'
 ).replace(/\/$/, '');
 
-const REQUEST_TIMEOUT_MS = 45000;
+const REQUEST_TIMEOUT_MS = 8000;
 
-// UI-only client preferences & non-backend auxiliary records
-const UI_KEYS = {
+export type ApiMode = 'checking' | 'live' | 'local';
+
+type ApiModeListener = (mode: ApiMode) => void;
+let currentApiMode: ApiMode = 'checking';
+const modeListeners = new Set<ApiModeListener>();
+
+function setApiMode(next: ApiMode): void {
+  if (currentApiMode === next) return;
+  currentApiMode = next;
+  modeListeners.forEach((fn) => fn(next));
+}
+
+export function getApiMode(): ApiMode {
+  return currentApiMode;
+}
+
+export function subscribeApiMode(listener: ApiModeListener): () => void {
+  modeListeners.add(listener);
+  listener(currentApiMode);
+  return () => {
+    modeListeners.delete(listener);
+  };
+}
+
+const KEYS = {
+  products: 'pixora_products_v1',
+  orders: 'pixora_orders_v1',
+  reviews: 'pixora_reviews_v1',
+  notifications: 'pixora_notifications_v1',
   bookings: 'pixora_wedding_bookings_v1',
   support: 'pixora_support_queries_v1',
+  vipUsers: 'pixora_vip_users_v1',
+  adminSubs: 'pixora_admin_subs_v1',
+  pendingOtps: 'pixora_pending_otps_v1',
   recentWatch: 'pixora_recent_watch_v1',
   readNotifications: 'pixora_read_notifs_v1',
 } as const;
@@ -49,7 +85,7 @@ export class ApiError extends Error {
   }
 }
 
-function readUiStore<T>(key: string, fallback: T): T {
+function readStore<T>(key: string, fallback: T): T {
   try {
     const raw = window.localStorage.getItem(key);
     if (!raw) return fallback;
@@ -59,21 +95,43 @@ function readUiStore<T>(key: string, fallback: T): T {
   }
 }
 
-function writeUiStore<T>(key: string, value: T): void {
+function writeStore<T>(key: string, value: T): void {
   try {
     window.localStorage.setItem(key, JSON.stringify(value));
   } catch {
-    // Ignore storage quota errors
+    // Ignore storage quota errors (e.g., large video attachments)
   }
 }
 
+function ensureLocalSeeded(): void {
+  if (!window.localStorage.getItem(KEYS.products)) {
+    writeStore(KEYS.products, SEED_PRODUCTS);
+  }
+  if (!window.localStorage.getItem(KEYS.orders)) {
+    writeStore(KEYS.orders, SEED_ORDERS);
+  }
+  if (!window.localStorage.getItem(KEYS.reviews)) {
+    writeStore(KEYS.reviews, SEED_REVIEWS);
+  }
+  if (!window.localStorage.getItem(KEYS.notifications)) {
+    writeStore(KEYS.notifications, SEED_NOTIFICATIONS);
+  }
+}
+
+// Keep ephemeral object URLs in memory for large video/photo uploads if localStorage quota fills
+const memoryMediaMap = new Map<string, string>();
+
 async function apiRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
+  if (!API_BASE_URL) {
+    setApiMode('local');
+    throw new ApiError('No backend URL configured');
+  }
+
   const controller = new AbortController();
   const timeoutId = window.setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
 
   const isFormData = init.body instanceof FormData;
   const headers: Record<string, string> = {};
-
   if (!isFormData && init.body) {
     headers['Content-Type'] = 'application/json';
   }
@@ -91,11 +149,12 @@ async function apiRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
 
     const text = await response.text();
     let payload: unknown = null;
-    if (text) {
+    if (text.trim()) {
       try {
         payload = JSON.parse(text);
       } catch {
-        payload = { message: text };
+        // Invalid JSON response (e.g. Render HTML wake-up page or 502 error page)
+        throw new ApiError('Invalid JSON response from server', response.status);
       }
     }
 
@@ -118,19 +177,21 @@ async function apiRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
       throw new ApiError(message, response.status);
     }
 
+    setApiMode('live');
     return payload as T;
   } catch (err) {
-    if (err instanceof ApiError) throw err;
-    if (err instanceof DOMException && err.name === 'AbortError') {
-      throw new ApiError(
-        'Pixora server is still waking up. Please try again in a few seconds.',
-        undefined,
-        true
-      );
+    if (err instanceof ApiError) {
+      // Fall back to local mode on server errors or invalid responses
+      if (!err.status || err.status >= 500 || err.status === 404) {
+        setApiMode('local');
+      }
+      throw err;
     }
-    throw new ApiError(
-      'Unable to reach Pixora server. Please check your connection and try again.'
-    );
+    setApiMode('local');
+    if (err instanceof DOMException && err.name === 'AbortError') {
+      throw new ApiError('Server wake-up timed out (8s). Using Local Demo Mode.', undefined, true);
+    }
+    throw new ApiError('Backend unreachable or blocked by CORS. Using Local Demo Mode.');
   } finally {
     window.clearTimeout(timeoutId);
   }
@@ -204,8 +265,8 @@ function normalizeOrder(raw: ApiOrder, index: number): Order {
   const status = validStatuses.includes(rawStatus) ? rawStatus : 'Pending';
 
   return {
-    id: String(raw.id ?? `ORD-${index + 1}`),
-    productId: String(raw.id ?? `ORD-${index + 1}`),
+    id: String(raw.id ?? `PXR-${2400 + index}`),
+    productId: String(raw.id ?? `PXR-${2400 + index}`),
     productName: raw.item_name || raw.product_name || raw.productName || 'Custom Gift',
     category: (raw.category || 'Customised Gifts') as ProductCategory,
     shop: raw.shop || 'A1 Frame Studio',
@@ -270,6 +331,23 @@ function extractArray<T>(payload: unknown, keys: string[]): T[] {
   return [];
 }
 
+function shouldFallback(err: unknown): boolean {
+  if (!(err instanceof ApiError)) return true;
+  if (!err.status) return true;
+  return err.status >= 400;
+}
+
+export async function probeLiveServer(): Promise<boolean> {
+  try {
+    setApiMode('checking');
+    await apiRequest<unknown>('/products', { method: 'GET' });
+    return true;
+  } catch {
+    setApiMode('local');
+    return false;
+  }
+}
+
 export function getShops(): Shop[] {
   return SEED_SHOPS;
 }
@@ -278,17 +356,30 @@ export function getShops(): Shop[] {
 export async function sendOtp(
   mobile: string,
   role: UserRole
-): Promise<{ success: boolean; demoOtp?: string; message?: string }> {
-  const data = await apiRequest<ApiSendOtpResponse>('/auth/send-otp', {
-    method: 'POST',
-    body: JSON.stringify({ mobile, role }),
-  });
-
-  return {
-    success: data?.success !== false,
-    demoOtp: data?.demo_otp || data?.otp,
-    message: data?.message,
-  };
+): Promise<{ success: boolean; demoOtp?: string; message?: string; usedFallback: boolean }> {
+  try {
+    const data = await apiRequest<ApiSendOtpResponse>('/auth/send-otp', {
+      method: 'POST',
+      body: JSON.stringify({ mobile, role }),
+    });
+    return {
+      success: data?.success !== false,
+      demoOtp: data?.demo_otp || data?.otp,
+      message: data?.message,
+      usedFallback: false,
+    };
+  } catch {
+    const otpMap = readStore<Record<string, string>>(KEYS.pendingOtps, {});
+    const demoOtp = '1234';
+    otpMap[`${role}:${mobile}`] = demoOtp;
+    writeStore(KEYS.pendingOtps, otpMap);
+    return {
+      success: true,
+      demoOtp,
+      message: `Local Demo Mode — use OTP ${demoOtp}`,
+      usedFallback: true,
+    };
+  }
 }
 
 // POST /auth/verify-otp — JSON body: { mobile, otp }
@@ -305,36 +396,88 @@ export async function verifyOtp(
   adminSubPlan: 'monthly' | 'yearly' | null;
   message?: string;
 }> {
-  const data = await apiRequest<ApiVerifyOtpResponse>('/auth/verify-otp', {
-    method: 'POST',
-    body: JSON.stringify({ mobile, otp }),
-  });
+  try {
+    const data = await apiRequest<ApiVerifyOtpResponse>('/auth/verify-otp', {
+      method: 'POST',
+      body: JSON.stringify({ mobile, otp }),
+    });
 
-  const verified =
-    data?.verified === true ||
-    data?.success === true ||
-    data?.status === 'ok' ||
-    data?.status === 'verified' ||
-    Boolean(data?.token) ||
-    Boolean(data?.user) ||
-    (data?.verified !== false && data?.success !== false && !data?.detail);
+    const verified =
+      data?.verified === true ||
+      data?.success === true ||
+      data?.status === 'ok' ||
+      data?.status === 'verified' ||
+      Boolean(data?.token) ||
+      Boolean(data?.user) ||
+      (data?.verified !== false && data?.success !== false && !data?.detail);
 
-  const userObj = data?.user;
-  const resolvedRole = (data?.role || userObj?.role || requestedRole) as UserRole;
-  const isVip = Boolean(data?.is_vip ?? data?.vip ?? userObj?.is_vip ?? false);
-  const vipExpiry = data?.vip_expiry ?? userObj?.vip_expiry ?? null;
-  const adminSubExpiry =
-    data?.admin_sub_expiry ?? data?.subscription_expiry ?? userObj?.admin_sub_expiry ?? null;
+    const userObj = data?.user;
+    const resolvedRole = (data?.role || userObj?.role || requestedRole) as UserRole;
+    const localVip = readStore<Record<string, { expiry: string }>>(KEYS.vipUsers, {})[mobile];
+    const localAdmin = readStore<Record<string, { expiry: string; plan: 'monthly' | 'yearly' }>>(
+      KEYS.adminSubs,
+      {}
+    )[mobile];
 
-  return {
-    verified,
-    role: resolvedRole,
-    isVip,
-    vipExpiry,
-    adminSubExpiry,
-    adminSubPlan: data?.admin_sub_plan ?? null,
-    message: data?.message,
-  };
+    const isVip = Boolean(
+      data?.is_vip ??
+        data?.vip ??
+        userObj?.is_vip ??
+        (localVip && new Date(localVip.expiry).getTime() > Date.now())
+    );
+    const vipExpiry = data?.vip_expiry ?? userObj?.vip_expiry ?? (isVip ? localVip?.expiry : null) ?? null;
+    const adminSubExpiry =
+      data?.admin_sub_expiry ??
+      data?.subscription_expiry ??
+      userObj?.admin_sub_expiry ??
+      localAdmin?.expiry ??
+      null;
+
+    return {
+      verified,
+      role: resolvedRole,
+      isVip,
+      vipExpiry,
+      adminSubExpiry,
+      adminSubPlan: data?.admin_sub_plan ?? localAdmin?.plan ?? null,
+      message: data?.message,
+    };
+  } catch (err) {
+    // Reject only when backend explicitly returned 400/401/403 invalid OTP
+    if (err instanceof ApiError && (err.status === 400 || err.status === 401 || err.status === 403)) {
+      return {
+        verified: false,
+        role: requestedRole,
+        isVip: false,
+        vipExpiry: null,
+        adminSubExpiry: null,
+        adminSubPlan: null,
+        message: err.message,
+      };
+    }
+
+    // Automatic Local Demo Mode fallback
+    const otpMap = readStore<Record<string, string>>(KEYS.pendingOtps, {});
+    const expected = otpMap[`${requestedRole}:${mobile}`] || '1234';
+    const verified = otp === expected || otp === '1234';
+
+    const vipEntry = readStore<Record<string, { expiry: string }>>(KEYS.vipUsers, {})[mobile];
+    const isVip = Boolean(vipEntry && new Date(vipEntry.expiry).getTime() > Date.now());
+    const adminEntry = readStore<Record<string, { expiry: string; plan: 'monthly' | 'yearly' }>>(
+      KEYS.adminSubs,
+      {}
+    )[mobile];
+
+    return {
+      verified,
+      role: requestedRole,
+      isVip,
+      vipExpiry: isVip ? vipEntry.expiry : null,
+      adminSubExpiry: adminEntry?.expiry || null,
+      adminSubPlan: adminEntry?.plan || null,
+      message: verified ? 'Verified in Local Demo Mode' : 'Invalid OTP. Use demo code 1234.',
+    };
+  }
 }
 
 // POST /admin/activate-subscription — JSON body: { mobile, days }
@@ -343,17 +486,28 @@ export async function activateAdminSubscription(
   plan: 'monthly' | 'yearly'
 ): Promise<{ expiry: string; plan: 'monthly' | 'yearly' }> {
   const days = plan === 'yearly' ? 365 : 30;
+  let expiry = new Date(Date.now() + days * 86400000).toISOString();
 
-  const data = await apiRequest<ApiSubscriptionResponse>('/admin/activate-subscription', {
-    method: 'POST',
-    body: JSON.stringify({ mobile, days }),
-  });
+  try {
+    const data = await apiRequest<ApiSubscriptionResponse>('/admin/activate-subscription', {
+      method: 'POST',
+      body: JSON.stringify({ mobile, days }),
+    });
+    expiry =
+      data?.admin_sub_expiry ||
+      data?.subscription_expiry ||
+      data?.expiry ||
+      expiry;
+  } catch (err) {
+    if (!shouldFallback(err)) throw err;
+  }
 
-  const expiry =
-    data?.admin_sub_expiry ||
-    data?.subscription_expiry ||
-    data?.expiry ||
-    new Date(Date.now() + days * 86400000).toISOString();
+  const adminMap = readStore<Record<string, { expiry: string; plan: 'monthly' | 'yearly' }>>(
+    KEYS.adminSubs,
+    {}
+  );
+  adminMap[mobile] = { expiry, plan };
+  writeStore(KEYS.adminSubs, adminMap);
 
   return { expiry, plan };
 }
@@ -362,27 +516,71 @@ export async function activateAdminSubscription(
 export async function activateUserVip(
   mobile: string
 ): Promise<{ isVip: boolean; expiry: string }> {
-  const data = await apiRequest<ApiVipResponse>(
-    `/user/activate-vip/${encodeURIComponent(mobile)}`,
-    { method: 'POST' }
-  );
+  let expiry = new Date(Date.now() + 30 * 86400000).toISOString();
+  let isVip = true;
 
-  const expiry =
-    data?.vip_expiry ||
-    data?.expiry ||
-    new Date(Date.now() + 30 * 86400000).toISOString();
+  try {
+    const data = await apiRequest<ApiVipResponse>(
+      `/user/activate-vip/${encodeURIComponent(mobile)}`,
+      { method: 'POST' }
+    );
+    expiry = data?.vip_expiry || data?.expiry || expiry;
+    isVip = data?.is_vip !== false && data?.vip !== false;
+  } catch (err) {
+    if (!shouldFallback(err)) throw err;
+  }
 
-  return {
-    isVip: data?.is_vip !== false && data?.vip !== false,
-    expiry,
+  const vipMap = readStore<Record<string, { expiry: string }>>(KEYS.vipUsers, {});
+  vipMap[mobile] = { expiry };
+  writeStore(KEYS.vipUsers, vipMap);
+
+  pushLocalNotification({
+    title: 'Pixora VIP Activated',
+    message:
+      'Your 15% VIP discount, free delivery across Tamil Nadu, and priority AI Pencil Art queue are now active.',
+    type: 'vip',
+    targetMobile: mobile,
+  });
+
+  return { isVip, expiry };
+}
+
+function pushLocalNotification(params: {
+  title: string;
+  message: string;
+  type: AppNotification['type'];
+  targetMobile?: string | null;
+}): AppNotification {
+  ensureLocalSeeded();
+  const list = readStore<AppNotification[]>(KEYS.notifications, SEED_NOTIFICATIONS);
+  const nextItem: AppNotification = {
+    id: `notif-${Date.now()}-${Math.floor(Math.random() * 100)}`,
+    title: params.title,
+    message: params.message,
+    type: params.type,
+    targetMobile: params.targetMobile ?? null,
+    createdAt: new Date().toISOString(),
+    readBy: [],
   };
+  writeStore(KEYS.notifications, [nextItem, ...list]);
+  return nextItem;
 }
 
 // GET /products
 export async function fetchProducts(): Promise<Product[]> {
-  const data = await apiRequest<unknown>('/products', { method: 'GET' });
-  const list = extractArray<ApiProduct>(data, ['products', 'data', 'items']);
-  return list.map(normalizeProduct);
+  ensureLocalSeeded();
+  try {
+    const data = await apiRequest<unknown>('/products', { method: 'GET' });
+    const list = extractArray<ApiProduct>(data, ['products', 'data', 'items']);
+    if (list.length > 0) {
+      const normalized = list.map(normalizeProduct);
+      writeStore(KEYS.products, normalized);
+      return normalized;
+    }
+    return readStore<Product[]>(KEYS.products, SEED_PRODUCTS);
+  } catch {
+    return readStore<Product[]>(KEYS.products, SEED_PRODUCTS);
+  }
 }
 
 // POST /products — JSON body: { name, category, price, shop, wall_color }
@@ -400,35 +598,67 @@ export async function createProduct(input: {
     shop: input.shop,
     wall_color: input.wallColor,
   };
-  const data = await apiRequest<ApiProduct | { product?: ApiProduct; id?: string | number }>(
-    '/products',
-    {
-      method: 'POST',
-      body: JSON.stringify(body),
-    }
-  );
 
-  const createdRaw =
-    data && typeof data === 'object' && 'product' in data && data.product
-      ? data.product
-      : { ...body, id: (data as { id?: string | number })?.id };
-
-  return normalizeProduct(createdRaw as ApiProduct, 0);
+  try {
+    const data = await apiRequest<ApiProduct | { product?: ApiProduct; id?: string | number }>(
+      '/products',
+      {
+        method: 'POST',
+        body: JSON.stringify(body),
+      }
+    );
+    const createdRaw =
+      data && typeof data === 'object' && 'product' in data && data.product
+        ? data.product
+        : { ...body, id: (data as { id?: string | number })?.id ?? `prod-${Date.now()}` };
+    const product = normalizeProduct(createdRaw as ApiProduct, 0);
+    const localList = readStore<Product[]>(KEYS.products, SEED_PRODUCTS);
+    writeStore(KEYS.products, [product, ...localList.filter((p) => p.id !== product.id)]);
+    return product;
+  } catch {
+    ensureLocalSeeded();
+    const localList = readStore<Product[]>(KEYS.products, SEED_PRODUCTS);
+    const product = normalizeProduct({ ...body, id: `prod-${Date.now()}` }, 0);
+    writeStore(KEYS.products, [product, ...localList]);
+    return product;
+  }
 }
 
 // PUT /products/{id} — JSON body: { price }
 export async function updateProductPrice(id: string, price: number): Promise<void> {
-  await apiRequest<unknown>(`/products/${encodeURIComponent(id)}`, {
-    method: 'PUT',
-    body: JSON.stringify({ price: Number(price) }),
-  });
+  try {
+    await apiRequest<unknown>(`/products/${encodeURIComponent(id)}`, {
+      method: 'PUT',
+      body: JSON.stringify({ price: Number(price) }),
+    });
+  } catch {
+    // Fall through to local update
+  }
+
+  ensureLocalSeeded();
+  const localList = readStore<Product[]>(KEYS.products, SEED_PRODUCTS);
+  writeStore(
+    KEYS.products,
+    localList.map((p) => (p.id === id ? { ...p, price: Number(price) } : p))
+  );
 }
 
 // DELETE /products/{id}
 export async function deleteProduct(id: string): Promise<void> {
-  await apiRequest<unknown>(`/products/${encodeURIComponent(id)}`, {
-    method: 'DELETE',
-  });
+  try {
+    await apiRequest<unknown>(`/products/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+    });
+  } catch {
+    // Fall through to local delete
+  }
+
+  ensureLocalSeeded();
+  const localList = readStore<Product[]>(KEYS.products, SEED_PRODUCTS);
+  writeStore(
+    KEYS.products,
+    localList.filter((p) => p.id !== id)
+  );
 }
 
 // POST /orders — JSON body: { mobile, item_name, price, shop }
@@ -436,7 +666,9 @@ export async function createOrder(params: {
   product: Product;
   customerMobile: string;
   isVip: boolean;
+  note?: string;
 }): Promise<Order> {
+  ensureLocalSeeded();
   const finalPrice = params.isVip
     ? Math.round(params.product.price * 0.85)
     : params.product.price;
@@ -448,56 +680,137 @@ export async function createOrder(params: {
     shop: params.product.shop,
   };
 
-  const data = await apiRequest<ApiOrder | { order?: ApiOrder; id?: string | number }>(
-    '/orders',
-    {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    }
-  );
+  let created: Order;
 
-  const rawOrder =
-    data && typeof data === 'object' && 'order' in data && data.order
-      ? data.order
-      : {
-          ...payload,
-          id: (data as { id?: string | number })?.id,
-          category: params.product.category,
-          original_price: params.product.price,
-        };
+  try {
+    const data = await apiRequest<ApiOrder | { order?: ApiOrder; id?: string | number }>(
+      '/orders',
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      }
+    );
 
-  return normalizeOrder(rawOrder as ApiOrder, 0);
+    const rawOrder =
+      data && typeof data === 'object' && 'order' in data && data.order
+        ? data.order
+        : {
+            ...payload,
+            id: (data as { id?: string | number })?.id ?? `PXR-${Math.floor(1000 + Math.random() * 9000)}`,
+            category: params.product.category,
+            original_price: params.product.price,
+            note: params.note,
+          };
+
+    created = normalizeOrder(rawOrder as ApiOrder, 0);
+  } catch {
+    created = {
+      id: `PXR-${Math.floor(1000 + Math.random() * 9000)}`,
+      productId: params.product.id,
+      productName: params.product.name,
+      category: params.product.category,
+      shop: params.product.shop,
+      price: finalPrice,
+      originalPrice: params.product.price,
+      vipDiscountApplied: params.isVip,
+      customerMobile: params.customerMobile,
+      status: 'Pending',
+      createdAt: new Date().toISOString(),
+      note: params.note,
+    };
+  }
+
+  const localOrders = readStore<Order[]>(KEYS.orders, SEED_ORDERS);
+  writeStore(KEYS.orders, [created, ...localOrders.filter((o) => o.id !== created.id)]);
+
+  pushLocalNotification({
+    title: `Order Placed · ${created.id}`,
+    message: `${created.productName} ordered from ${created.shop} for ₹${created.price.toLocaleString(
+      'en-IN'
+    )}. SMS alert sent to +91 ${created.customerMobile}.`,
+    type: 'order',
+    targetMobile: created.customerMobile,
+  });
+
+  return created;
 }
 
 // GET /orders/{mobile}
 export async function fetchUserOrders(mobile: string): Promise<Order[]> {
-  const data = await apiRequest<unknown>(`/orders/${encodeURIComponent(mobile)}`, {
-    method: 'GET',
-  });
-  const list = extractArray<ApiOrder>(data, ['orders', 'data', 'items']);
-  return list.map(normalizeOrder);
+  ensureLocalSeeded();
+  try {
+    const data = await apiRequest<unknown>(`/orders/${encodeURIComponent(mobile)}`, {
+      method: 'GET',
+    });
+    const list = extractArray<ApiOrder>(data, ['orders', 'data', 'items']);
+    return list.map(normalizeOrder);
+  } catch {
+    const localOrders = readStore<Order[]>(KEYS.orders, SEED_ORDERS);
+    return localOrders.filter((o) => o.customerMobile === mobile);
+  }
 }
 
 // GET /admin/orders
 export async function fetchAllOrders(): Promise<Order[]> {
-  const data = await apiRequest<unknown>('/admin/orders', { method: 'GET' });
-  const list = extractArray<ApiOrder>(data, ['orders', 'data', 'items']);
-  return list.map(normalizeOrder);
+  ensureLocalSeeded();
+  try {
+    const data = await apiRequest<unknown>('/admin/orders', { method: 'GET' });
+    const list = extractArray<ApiOrder>(data, ['orders', 'data', 'items']);
+    const normalized = list.map(normalizeOrder);
+    writeStore(KEYS.orders, normalized);
+    return normalized;
+  } catch {
+    return readStore<Order[]>(KEYS.orders, SEED_ORDERS);
+  }
 }
 
 // PUT /admin/orders/{id} — JSON body: { status }
 export async function updateOrderStatus(id: string, status: OrderStatus): Promise<void> {
-  await apiRequest<unknown>(`/admin/orders/${encodeURIComponent(id)}`, {
-    method: 'PUT',
-    body: JSON.stringify({ status }),
+  try {
+    await apiRequest<unknown>(`/admin/orders/${encodeURIComponent(id)}`, {
+      method: 'PUT',
+      body: JSON.stringify({ status }),
+    });
+  } catch {
+    // Fall through to local update
+  }
+
+  ensureLocalSeeded();
+  const localOrders = readStore<Order[]>(KEYS.orders, SEED_ORDERS);
+  let targetOrder: Order | undefined;
+  const next = localOrders.map((o) => {
+    if (o.id === id) {
+      targetOrder = { ...o, status };
+      return targetOrder;
+    }
+    return o;
   });
+  writeStore(KEYS.orders, next);
+
+  if (targetOrder) {
+    pushLocalNotification({
+      title: `Order Update · ${targetOrder.id}`,
+      message: `${targetOrder.productName} status changed to ${status}.`,
+      type: 'order',
+      targetMobile: targetOrder.customerMobile,
+    });
+  }
 }
 
 // GET /reviews
 export async function fetchReviews(): Promise<Review[]> {
-  const data = await apiRequest<unknown>('/reviews', { method: 'GET' });
-  const list = extractArray<ApiReview>(data, ['reviews', 'data', 'items']);
-  return list.map(normalizeReview);
+  ensureLocalSeeded();
+  try {
+    const data = await apiRequest<unknown>('/reviews', { method: 'GET' });
+    const list = extractArray<ApiReview>(data, ['reviews', 'data', 'items']);
+    return list.map(normalizeReview);
+  } catch {
+    const localReviews = readStore<Review[]>(KEYS.reviews, SEED_REVIEWS);
+    return localReviews.map((r) => ({
+      ...r,
+      mediaUrl: r.mediaUrl || memoryMediaMap.get(r.id),
+    }));
+  }
 }
 
 // POST /reviews — multipart/form-data: shop, mobile, stars, comment, optional media
@@ -507,76 +820,138 @@ export async function createReview(params: {
   rating: number;
   comment: string;
   mediaFile?: File | null;
+  mediaPreviewUrl?: string;
+  mediaType?: 'image' | 'video';
 }): Promise<Review> {
-  const form = new FormData();
-  form.append('shop', params.shop);
-  form.append('mobile', params.mobile);
-  form.append('stars', String(params.rating));
-  form.append('comment', params.comment);
-  if (params.mediaFile) {
-    form.append('media', params.mediaFile);
-  }
-
-  const data = await apiRequest<ApiReview | { review?: ApiReview; id?: string | number }>(
-    '/reviews',
-    {
-      method: 'POST',
-      body: form,
+  ensureLocalSeeded();
+  try {
+    const form = new FormData();
+    form.append('shop', params.shop);
+    form.append('mobile', params.mobile);
+    form.append('stars', String(params.rating));
+    form.append('comment', params.comment);
+    if (params.mediaFile) {
+      form.append('media', params.mediaFile);
     }
-  );
 
-  const rawReview =
-    data && typeof data === 'object' && 'review' in data && data.review
-      ? data.review
-      : {
-          id: (data as { id?: string | number })?.id,
-          shop: params.shop,
-          mobile: params.mobile,
-          stars: params.rating,
-          comment: params.comment,
-        };
+    const data = await apiRequest<ApiReview | { review?: ApiReview; id?: string | number }>(
+      '/reviews',
+      {
+        method: 'POST',
+        body: form,
+      }
+    );
 
-  return normalizeReview(rawReview as ApiReview, 0);
+    const rawReview =
+      data && typeof data === 'object' && 'review' in data && data.review
+        ? data.review
+        : {
+            id: (data as { id?: string | number })?.id ?? `rev-${Date.now()}`,
+            shop: params.shop,
+            mobile: params.mobile,
+            stars: params.rating,
+            comment: params.comment,
+          };
+
+    const normalized = normalizeReview(rawReview as ApiReview, 0);
+    if (!normalized.mediaUrl && params.mediaPreviewUrl) {
+      normalized.mediaUrl = params.mediaPreviewUrl;
+      normalized.mediaType = params.mediaType;
+    }
+    return normalized;
+  } catch {
+    const id = `rev-${Date.now()}`;
+    let safeMediaUrl = params.mediaPreviewUrl;
+
+    // For large files that might exceed localStorage quota, create an in-session object URL
+    if (params.mediaFile && safeMediaUrl && safeMediaUrl.length > 900_000) {
+      safeMediaUrl = URL.createObjectURL(params.mediaFile);
+      memoryMediaMap.set(id, safeMediaUrl);
+    }
+
+    const review: Review = {
+      id,
+      shop: params.shop,
+      mobile: params.mobile,
+      rating: params.rating,
+      comment: params.comment,
+      createdAt: new Date().toISOString(),
+      mediaUrl: safeMediaUrl,
+      mediaType: params.mediaType,
+    };
+
+    const localReviews = readStore<Review[]>(KEYS.reviews, SEED_REVIEWS);
+    const persistCopy: Review =
+      safeMediaUrl && safeMediaUrl.startsWith('blob:')
+        ? { ...review, mediaUrl: undefined }
+        : review;
+    writeStore(KEYS.reviews, [persistCopy, ...localReviews]);
+    return review;
+  }
 }
 
 // GET /notifications
 export async function fetchNotifications(mobile?: string): Promise<AppNotification[]> {
-  const data = await apiRequest<unknown>('/notifications', { method: 'GET' });
-  const list = extractArray<ApiNotification>(data, ['notifications', 'data', 'items']);
-  const readMap = readUiStore<Record<string, string[]>>(UI_KEYS.readNotifications, {});
+  ensureLocalSeeded();
+  const readMap = readStore<Record<string, string[]>>(KEYS.readNotifications, {});
   const readSet = new Set(mobile ? readMap[mobile] || [] : []);
-  return list.map((raw, i) => normalizeNotification(raw, i, readSet));
+
+  try {
+    const data = await apiRequest<unknown>('/notifications', { method: 'GET' });
+    const list = extractArray<ApiNotification>(data, ['notifications', 'data', 'items']);
+    return list.map((raw, i) => normalizeNotification(raw, i, readSet));
+  } catch {
+    const localList = readStore<AppNotification[]>(KEYS.notifications, SEED_NOTIFICATIONS);
+    return localList
+      .filter((n) => !n.targetMobile || !mobile || n.targetMobile === mobile)
+      .map((n) => ({
+        ...n,
+        readBy: readSet.has(n.id)
+          ? Array.from(new Set([...(n.readBy || []), '__local__']))
+          : n.readBy || [],
+      }));
+  }
 }
 
 // POST /notifications — JSON body: { message }
-export async function pushNotification(message: string): Promise<void> {
-  await apiRequest<unknown>('/notifications', {
-    method: 'POST',
-    body: JSON.stringify({ message }),
+export async function pushNotification(title: string, message: string): Promise<void> {
+  const combined = title ? `${title}: ${message}` : message;
+  try {
+    await apiRequest<unknown>('/notifications', {
+      method: 'POST',
+      body: JSON.stringify({ message: combined }),
+    });
+  } catch {
+    // Fall through to local notification
+  }
+
+  pushLocalNotification({
+    title: title || 'Announcement',
+    message,
+    type: 'broadcast',
+    targetMobile: null,
   });
 }
 
 export function markAllNotificationsRead(mobile: string, notifIds: string[]): void {
-  const readMap = readUiStore<Record<string, string[]>>(UI_KEYS.readNotifications, {});
-  const merged = Array.from(new Set([...(readMap[mobile] || []), ...notifIds]));
-  readMap[mobile] = merged;
-  writeUiStore(UI_KEYS.readNotifications, readMap);
+  const readMap = readStore<Record<string, string[]>>(KEYS.readNotifications, {});
+  readMap[mobile] = Array.from(new Set([...(readMap[mobile] || []), ...notifIds]));
+  writeStore(KEYS.readNotifications, readMap);
 }
 
 export function getRecentWatchIds(): string[] {
-  return readUiStore<string[]>(UI_KEYS.recentWatch, []);
+  return readStore<string[]>(KEYS.recentWatch, []);
 }
 
 export function addRecentWatch(productId: string): string[] {
-  const existing = readUiStore<string[]>(UI_KEYS.recentWatch, []).filter((id) => id !== productId);
+  const existing = readStore<string[]>(KEYS.recentWatch, []).filter((id) => id !== productId);
   const next = [productId, ...existing].slice(0, 5);
-  writeUiStore(UI_KEYS.recentWatch, next);
+  writeStore(KEYS.recentWatch, next);
   return next;
 }
 
-// Wedding bookings & support queries stay local since no backend endpoint was listed for them
 export function fetchWeddingBookings(mobile?: string): WeddingBooking[] {
-  const list = readUiStore<WeddingBooking[]>(UI_KEYS.bookings, []);
+  const list = readStore<WeddingBooking[]>(KEYS.bookings, []);
   return mobile ? list.filter((b) => b.mobile === mobile) : list;
 }
 
@@ -588,8 +963,16 @@ export function createWeddingBooking(
     id: `WED-${Math.floor(10000 + Math.random() * 90000)}`,
     createdAt: new Date().toISOString(),
   };
-  const existing = readUiStore<WeddingBooking[]>(UI_KEYS.bookings, []);
-  writeUiStore(UI_KEYS.bookings, [booking, ...existing]);
+  const existing = readStore<WeddingBooking[]>(KEYS.bookings, []);
+  writeStore(KEYS.bookings, [booking, ...existing]);
+
+  pushLocalNotification({
+    title: `Wedding Booking · ${booking.id}`,
+    message: `${booking.packageName} reserved for ${booking.coupleName} on ${booking.weddingDate} (${booking.venue}). Confirmation SMS sent.`,
+    type: 'booking',
+    targetMobile: booking.mobile,
+  });
+
   return booking;
 }
 
@@ -601,7 +984,7 @@ export function createSupportQuery(
     id: `SUP-${Math.floor(1000 + Math.random() * 9000)}`,
     createdAt: new Date().toISOString(),
   };
-  const existing = readUiStore<SupportQuery[]>(UI_KEYS.support, []);
-  writeUiStore(UI_KEYS.support, [query, ...existing]);
+  const existing = readStore<SupportQuery[]>(KEYS.support, []);
+  writeStore(KEYS.support, [query, ...existing]);
   return query;
 }

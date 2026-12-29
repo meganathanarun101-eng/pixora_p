@@ -29,6 +29,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
   const [step, setStep] = useState<'mobile' | 'otp'>('mobile');
   const [digits, setDigits] = useState<string[]>(['', '', '', '']);
   const [demoOtp, setDemoOtp] = useState<string | null>(null);
+  const [usedFallback, setUsedFallback] = useState(false);
   const [countdown, setCountdown] = useState(30);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
@@ -60,6 +61,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
       const res = await sendOtp(cleaned, role);
       setMobile(cleaned);
       setDemoOtp(res.demoOtp || null);
+      setUsedFallback(res.usedFallback);
       setStep('otp');
       setCountdown(30);
       setDigits(['', '', '', '']);
@@ -298,7 +300,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
 
               {demoOtp && (
                 <div className="rounded-2xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-xs text-amber-800 dark:text-amber-200">
-                  <span>OTP: </span>
+                  <span>{usedFallback ? t.demoOtpNote : 'OTP code:'} </span>
                   <button
                     type="button"
                     onClick={() => setDigits(demoOtp.split('').slice(0, 4))}

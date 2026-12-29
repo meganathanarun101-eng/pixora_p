@@ -13,6 +13,7 @@ import {
   Package,
   Palette,
   PenTool,
+  RefreshCw,
   Search,
   Star,
   Store,
@@ -20,6 +21,7 @@ import {
   User,
 } from 'lucide-react';
 import { useT } from '../i18n/translations';
+import { ApiMode } from '../services/api';
 import { AppView, AuthSession, Language, ThemeMode } from '../types/pixora';
 import { PWAInstallButton } from './PWAInstallButton';
 
@@ -37,6 +39,8 @@ interface AppShellProps {
   lang: Language;
   onToggleLang: () => void;
   onSignOut: () => void;
+  apiMode: ApiMode;
+  onRetryLive: () => void;
   children: React.ReactNode;
 }
 
@@ -54,6 +58,8 @@ export const AppShell: React.FC<AppShellProps> = ({
   lang,
   onToggleLang,
   onSignOut,
+  apiMode,
+  onRetryLive,
   children,
 }) => {
   const t = useT(lang);
@@ -185,6 +191,22 @@ export const AppShell: React.FC<AppShellProps> = ({
           </div>
 
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 ml-auto">
+            {apiMode === 'live' ? (
+              <span className="hidden md:inline-flex h-8 items-center rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300 whitespace-nowrap shrink-0">
+                {t.liveMode}
+              </span>
+            ) : apiMode === 'local' ? (
+              <button
+                type="button"
+                onClick={onRetryLive}
+                title={t.retryConnection}
+                className="hidden md:inline-flex h-8 items-center gap-1.5 rounded-lg border border-amber-500/35 bg-amber-500/10 px-2.5 text-[11px] font-semibold text-amber-700 dark:text-amber-300 hover:bg-amber-500/20 whitespace-nowrap shrink-0"
+              >
+                <span>{t.localDemoMode}</span>
+                <RefreshCw className="h-3 w-3" />
+              </button>
+            ) : null}
+
             <button
               type="button"
               onClick={onOpenNotifications}
@@ -202,11 +224,12 @@ export const AppShell: React.FC<AppShellProps> = ({
             <button
               type="button"
               onClick={onToggleLang}
-              className="hidden sm:inline-flex h-10 items-center gap-1.5 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-white/5 px-3 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/10 whitespace-nowrap shrink-0"
+              className="inline-flex h-9 lg:h-10 items-center gap-1 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-white/5 px-2.5 sm:px-3 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/10 whitespace-nowrap shrink-0"
               aria-label="Switch language"
             >
               <Languages className="h-3.5 w-3.5" />
-              <span>{lang === 'en' ? 'தமிழ்' : 'EN'}</span>
+              <span className="hidden sm:inline">{lang === 'en' ? 'தமிழ்' : 'EN'}</span>
+              <span className="sm:hidden">{lang === 'en' ? 'த' : 'EN'}</span>
             </button>
 
             <button

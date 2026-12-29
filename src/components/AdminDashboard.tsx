@@ -7,6 +7,7 @@ import {
   Moon,
   Package,
   Plus,
+  RefreshCw,
   Save,
   ShieldCheck,
   Sun,
@@ -15,6 +16,7 @@ import {
 } from 'lucide-react';
 import { PRODUCT_CATEGORIES, WALL_COLOR_OPTIONS } from '../data/seed';
 import { formatInr, translateCategory, translateStatus, useT } from '../i18n/translations';
+import { ApiMode } from '../services/api';
 import {
   AuthSession,
   Language,
@@ -45,6 +47,8 @@ interface AdminDashboardProps {
   onUpdateOrderStatus: (id: string, status: OrderStatus) => Promise<void>;
   onBroadcast: (title: string, message: string) => Promise<void>;
   onSignOut: () => void;
+  apiMode: ApiMode;
+  onRetryLive: () => void;
 }
 
 const ALL_STATUSES: OrderStatus[] = [
@@ -73,6 +77,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   onUpdateOrderStatus,
   onBroadcast,
   onSignOut,
+  apiMode,
+  onRetryLive,
 }) => {
   const t = useT(lang);
   const [selectedPlan, setSelectedPlan] = useState<'monthly' | 'yearly'>('yearly');
@@ -175,6 +181,21 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
+          {apiMode === 'live' ? (
+            <span className="hidden md:inline-flex h-8 items-center rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300 whitespace-nowrap shrink-0">
+              {t.liveMode}
+            </span>
+          ) : apiMode === 'local' ? (
+            <button
+              type="button"
+              onClick={onRetryLive}
+              title={t.retryConnection}
+              className="hidden md:inline-flex h-8 items-center gap-1.5 rounded-lg border border-amber-500/35 bg-amber-500/10 px-2.5 text-[11px] font-semibold text-amber-700 dark:text-amber-300 hover:bg-amber-500/20 whitespace-nowrap shrink-0"
+            >
+              <span>{t.localDemoMode}</span>
+              <RefreshCw className="h-3 w-3" />
+            </button>
+          ) : null}
           <button
             type="button"
             onClick={onToggleLang}
@@ -456,7 +477,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                 type="button"
                                 onClick={async () => {
                                   const next = Math.round(Number(draftPrice));
-                                  if (next > 0) await onUpdateProductPrice(product.id, next);
+                                  if (next > 0) {
+                                    await onUpdateProductPrice(product.id, next);
+                                    setEditingPrices((prev) => {
+                                      const copy = { ...prev };
+                                      delete copy[product.id];
+                                      return copy;
+                                    });
+                                  }
                                 }}
                                 className="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/25"
                                 title="Save price"
@@ -502,6 +530,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         </tr>
                       );
                     })}
+                    {products.length === 0 && (
+                      <tr>
+                        <td colSpan={6} className="px-5 py-12 text-center text-sm text-slate-500 dark:text-[#9AA3B2]">
+                          No products in the catalog yet. Add your first product above.
+                        </td>
+                      </tr>
+                    )}
                   </tbody>
                 </table>
               </div>
@@ -526,7 +561,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-200/70 dark:divide-white/5">
-                  {allOrders.map((order) => (
+                  {allOrders.length === 0 ? (
+                    <tr>
+                      <td colSpan={7} className="px-5 py-12 text-center text-sm text-slate-500 dark:text-[#9AA3B2]">
+                        No customer orders yet. Orders placed by users will appear here immediately.
+                      </td>
+                    </tr>
+                  ) : allOrders.map((order) => (
                     <tr key={order.id} className="hover:bg-slate-50/70 dark:hover:bg-white/[0.02]">
                       <td className="px-5 py-3.5 font-semibold text-[#E11D48] dark:text-[#FF4B91] tabular-nums whitespace-nowrap">
                         {order.id}

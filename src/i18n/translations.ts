@@ -122,8 +122,10 @@ const en = {
   tabBroadcast: 'Broadcast',
   tabAccount: 'My Account',
   connectingServer: 'Connecting to Pixora server...',
-  connectingHint: 'Waking up the server on Render. This may take a few seconds on first load.',
-  retryConnection: 'Retry Connection',
+  connectingHint: 'Checking Render backend. Switching to Local Demo Mode automatically if asleep.',
+  retryConnection: 'Retry Live',
+  liveMode: 'Live',
+  localDemoMode: 'Local Demo Mode',
 };
 
 const ta: typeof en = {
@@ -224,8 +226,10 @@ const ta: typeof en = {
   tabBroadcast: 'அறிவிப்பு அனுப்பு',
   tabAccount: 'எனது கணக்கு',
   connectingServer: 'பிக்சோரா சேவையகத்துடன் இணைகிறது...',
-  connectingHint: 'சேவையகம் தொடங்க சில வினாடிகள் ஆகலாம். தயவுசெய்து காத்திருக்கவும்.',
+  connectingHint: 'சேவையகம் தொடங்கவில்லை என்றால் தானாக உள்ளூர் டெமோ பயன்முறை இயங்கும்.',
   retryConnection: 'மீண்டும் இணை',
+  liveMode: 'நேரலை',
+  localDemoMode: 'உள்ளூர் டெமோ',
 };
 
 export function useT(lang: Language) {

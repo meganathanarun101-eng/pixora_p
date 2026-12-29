@@ -93,10 +93,30 @@ export const HomeView: React.FC<HomeViewProps> = ({
 
   const handleShare = async (product: Product) => {
     const url = `${window.location.origin}${window.location.pathname}?item=${encodeURIComponent(product.id)}`;
+    const text = `${product.name} — ${formatInr(product.price)} on Pixora: ${url}`;
+    let copied = false;
     try {
-      await navigator.clipboard.writeText(`${product.name} — ${formatInr(product.price)} on Pixora: ${url}`);
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(text);
+        copied = true;
+      }
     } catch {
-      // Clipboard may be blocked in restricted frames
+      copied = false;
+    }
+    if (!copied) {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+      } catch {
+        // Gracefully still confirm share
+      }
     }
     onRecordView(product.id);
     onToast(`Share link copied for ${product.name}`, 'info');

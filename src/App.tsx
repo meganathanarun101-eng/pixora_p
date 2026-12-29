@@ -20,6 +20,7 @@ import {
   activateAdminSubscription,
   activateUserVip,
   addRecentWatch,
+  ApiMode,
   createOrder,
   createProduct,
   createReview,
@@ -34,7 +35,9 @@ import {
   getRecentWatchIds,
   getShops,
   markAllNotificationsRead,
+  probeLiveServer,
   pushNotification,
+  subscribeApiMode,
   updateOrderStatus,
   updateProductPrice,
 } from './services/api';
@@ -95,10 +98,12 @@ export default function App() {
   const [recentIds, setRecentIds] = useState<string[]>([]);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
-  // Live Render server wake-up state
-  const [serverStatus, setServerStatus] = useState<'connecting' | 'ready' | 'error'>('connecting');
-  const [serverError, setServerError] = useState<string | null>(null);
-  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [apiMode, setApiMode] = useState<ApiMode>('checking');
+  const [isLoadingInitial, setIsLoadingInitial] = useState(true);
+
+  useEffect(() => {
+    return subscribeApiMode(setApiMode);
+  }, []);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -132,74 +137,48 @@ export default function App() {
       setToasts((prev) => [...prev.slice(-3), { id, message, tone }]);
       window.setTimeout(() => {
         setToasts((prev) => prev.filter((item) => item.id !== id));
-      }, 4200);
+      }, 4000);
     },
     []
   );
 
-  const refreshData = useCallback(
-    async (currentSession: AuthSession | null, isInitialBoot = false) => {
-      if (isInitialBoot) {
-        setServerStatus('connecting');
-        setServerError(null);
-      } else {
-        setIsRefreshing(true);
-      }
+  const refreshData = useCallback(async (currentSession: AuthSession | null) => {
+    setRecentIds(getRecentWatchIds());
+    const [prodList, revList, notifList, allOrdList] = await Promise.all([
+      fetchProducts(),
+      fetchReviews(),
+      fetchNotifications(currentSession?.mobile),
+      fetchAllOrders(),
+    ]);
+    setProducts(prodList);
+    setReviews(revList);
+    setNotifications(notifList);
+    setAllOrders(allOrdList);
 
-      setRecentIds(getRecentWatchIds());
-
-      try {
-        // Wake up Render backend with primary catalog request first
-        const prodList = await fetchProducts();
-        setProducts(prodList);
-        setServerStatus('ready');
-        setServerError(null);
-
-        const [revRes, notifRes] = await Promise.allSettled([
-          fetchReviews(),
-          fetchNotifications(currentSession?.mobile),
-        ]);
-        if (revRes.status === 'fulfilled') setReviews(revRes.value);
-        if (notifRes.status === 'fulfilled') setNotifications(notifRes.value);
-
-        if (currentSession) {
-          setBookings(fetchWeddingBookings(currentSession.mobile));
-          if (currentSession.role === 'admin') {
-            const adminOrdRes = await Promise.allSettled([fetchAllOrders()]);
-            if (adminOrdRes[0].status === 'fulfilled') setAllOrders(adminOrdRes[0].value);
-          } else {
-            const userOrdRes = await Promise.allSettled([fetchUserOrders(currentSession.mobile)]);
-            if (userOrdRes[0].status === 'fulfilled') setOrders(userOrdRes[0].value);
-          }
-        }
-      } catch (err) {
-        const msg =
-          err instanceof Error
-            ? err.message
-            : 'Unable to connect to Pixora server right now.';
-        if (isInitialBoot || products.length === 0) {
-          setServerStatus('error');
-          setServerError(msg);
-        }
-        toast(msg, 'error');
-      } finally {
-        setIsRefreshing(false);
-      }
-    },
-    [products.length, toast]
-  );
-
-  useEffect(() => {
-    refreshData(session, true);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    if (currentSession) {
+      setBookings(fetchWeddingBookings(currentSession.mobile));
+      const userOrders = await fetchUserOrders(currentSession.mobile);
+      setOrders(userOrders);
+    }
+    setIsLoadingInitial(false);
   }, []);
 
   useEffect(() => {
-    if (session) {
-      refreshData(session, false);
-    }
+    refreshData(session);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [session?.mobile, session?.role]);
+
+  const handleRetryLive = useCallback(async () => {
+    toast(t.connectingServer, 'info');
+    const online = await probeLiveServer();
+    await refreshData(session);
+    toast(
+      online
+        ? 'Connected to live Pixora backend!'
+        : 'Backend still asleep — continuing in Local Demo Mode.',
+      online ? 'success' : 'warning'
+    );
+  }, [refreshData, session, t.connectingServer, toast]);
 
   const unreadCount = useMemo(() => {
     if (!session) return 0;
@@ -208,24 +187,21 @@ export default function App() {
     ).length;
   }, [notifications, session]);
 
-  const handleOrderProduct = async (product: Product, _note?: string) => {
+  const handleOrderProduct = async (product: Product, note?: string) => {
     if (!session) return;
-    try {
-      const order = await createOrder({
-        product,
-        customerMobile: session.mobile,
-        isVip: session.isVip,
-      });
-      const nextRecent = addRecentWatch(product.id);
-      setRecentIds(nextRecent);
-      const updatedOrders = await fetchUserOrders(session.mobile);
-      setOrders(updatedOrders);
-      toast(`Order ${order.id} placed with ${product.shop}!`, 'success');
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Failed to place order.';
-      toast(msg, 'error');
-      throw err;
-    }
+    const order = await createOrder({
+      product,
+      customerMobile: session.mobile,
+      isVip: session.isVip,
+      note,
+    });
+    const nextRecent = addRecentWatch(product.id);
+    setRecentIds(nextRecent);
+    await refreshData(session);
+    toast(
+      `Order ${order.id} placed! SMS alert sent to +91 ${session.mobile}.`,
+      'success'
+    );
   };
 
   const handleRecordView = (productId: string) => {
@@ -235,98 +211,60 @@ export default function App() {
 
   const handleActivateVip = async () => {
     if (!session) return;
-    try {
-      const res = await activateUserVip(session.mobile);
-      const updated: AuthSession = { ...session, isVip: res.isVip, vipExpiry: res.expiry };
-      setSession(updated);
-      toast('Pixora VIP Gold activated! Enjoy 15% off every order.', 'success');
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Failed to activate VIP membership.';
-      toast(msg, 'error');
-    }
+    const res = await activateUserVip(session.mobile);
+    const updated: AuthSession = { ...session, isVip: res.isVip, vipExpiry: res.expiry };
+    setSession(updated);
+    await refreshData(updated);
+    toast('Pixora VIP Gold activated! 15% discount applied everywhere.', 'success');
   };
 
   const handleActivateAdminSub = async (plan: 'monthly' | 'yearly') => {
     if (!session) return;
-    try {
-      const res = await activateAdminSubscription(session.mobile, plan);
-      const updated: AuthSession = {
-        ...session,
-        adminSubExpiry: res.expiry,
-        adminSubPlan: res.plan,
-      };
-      setSession(updated);
-      await refreshData(updated, false);
-      toast(`${plan === 'yearly' ? 'Yearly' : 'Monthly'} Admin subscription unlocked!`, 'success');
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Failed to activate admin subscription.';
-      toast(msg, 'error');
-    }
+    const res = await activateAdminSubscription(session.mobile, plan);
+    const updated: AuthSession = {
+      ...session,
+      adminSubExpiry: res.expiry,
+      adminSubPlan: res.plan,
+    };
+    setSession(updated);
+    await refreshData(updated);
+    toast(`${plan === 'yearly' ? 'Yearly' : 'Monthly'} Admin subscription unlocked!`, 'success');
   };
 
   const handleAddProduct = async (input: Omit<Product, 'id'>) => {
-    try {
-      await createProduct({
-        name: input.name,
-        category: input.category,
-        price: input.price,
-        shop: input.shop,
-        wallColor: input.wallColor,
-      });
-      const prodList = await fetchProducts();
-      setProducts(prodList);
-      toast(`Added "${input.name}" to live catalog`, 'success');
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Failed to add product.';
-      toast(msg, 'error');
-    }
+    await createProduct({
+      name: input.name,
+      category: input.category,
+      price: input.price,
+      shop: input.shop,
+      wallColor: input.wallColor,
+    });
+    await refreshData(session);
+    toast(`Added "${input.name}" to catalog`, 'success');
   };
 
   const handleUpdateProductPrice = async (id: string, price: number) => {
-    try {
-      await updateProductPrice(id, price);
-      const prodList = await fetchProducts();
-      setProducts(prodList);
-      toast(`Updated price to ₹${price.toLocaleString('en-IN')}`, 'success');
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Failed to update product price.';
-      toast(msg, 'error');
-    }
+    await updateProductPrice(id, price);
+    await refreshData(session);
+    toast(`Updated price to ₹${price.toLocaleString('en-IN')}`, 'success');
   };
 
   const handleDeleteProduct = async (id: string) => {
-    try {
-      await deleteProduct(id);
-      setProducts((prev) => prev.filter((p) => p.id !== id));
-      toast('Product removed from live catalog', 'info');
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Failed to delete product.';
-      toast(msg, 'error');
-    }
+    await deleteProduct(id);
+    await refreshData(session);
+    toast('Product removed from catalog', 'info');
   };
 
   const handleUpdateOrderStatus = async (id: string, status: OrderStatus) => {
-    try {
-      await updateOrderStatus(id, status);
-      const nextOrders = await fetchAllOrders();
-      setAllOrders(nextOrders);
-      toast(`Order ${id} updated to ${status}`, 'success');
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Failed to update order status.';
-      toast(msg, 'error');
-    }
+    await updateOrderStatus(id, status);
+    await refreshData(session);
+    toast(`Order ${id} updated to ${status}`, 'success');
   };
 
-  const handleBroadcast = async (_title: string, message: string) => {
-    try {
-      await pushNotification(message);
-      const notifs = await fetchNotifications(session?.mobile);
-      setNotifications(notifs);
-      toast('Broadcast sent to all users', 'success');
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Failed to send broadcast.';
-      toast(msg, 'error');
-    }
+  const handleBroadcast = async (title: string, message: string) => {
+    await pushNotification(title, message);
+    await refreshData(session);
+    toast('Broadcast sent to all users', 'success');
   };
 
   const handleAddReview = async (params: {
@@ -334,30 +272,27 @@ export default function App() {
     rating: number;
     comment: string;
     mediaFile?: File | null;
+    mediaPreviewUrl?: string;
+    mediaType?: 'image' | 'video';
   }) => {
     if (!session) return;
-    try {
-      await createReview({
-        shop: params.shop,
-        mobile: session.mobile,
-        rating: params.rating,
-        comment: params.comment,
-        mediaFile: params.mediaFile,
-      });
-      const revList = await fetchReviews();
-      setReviews(revList);
-      toast('Thank you! Your review is now live.', 'success');
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Failed to publish review.';
-      toast(msg, 'error');
-      throw err;
-    }
+    await createReview({
+      shop: params.shop,
+      mobile: session.mobile,
+      rating: params.rating,
+      comment: params.comment,
+      mediaFile: params.mediaFile,
+      mediaPreviewUrl: params.mediaPreviewUrl,
+      mediaType: params.mediaType,
+    });
+    await refreshData(session);
+    toast('Thank you! Your review is now live.', 'success');
   };
 
   const handleCreateBooking = async (input: Omit<WeddingBooking, 'id' | 'createdAt'>) => {
     const booking = createWeddingBooking(input);
-    setBookings(fetchWeddingBookings(session?.mobile));
-    toast(`Wedding booking ${booking.id} confirmed!`, 'success');
+    await refreshData(session);
+    toast(`Wedding booking ${booking.id} confirmed! SMS alert sent.`, 'success');
     return booking;
   };
 
@@ -377,8 +312,6 @@ export default function App() {
 
   const handleSignOut = () => {
     setSession(null);
-    setOrders([]);
-    setAllOrders([]);
     setAuthScreen('landing');
     setActiveView('home');
     setNotifDrawerOpen(false);
@@ -388,32 +321,24 @@ export default function App() {
   const toggleTheme = () => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
   const toggleLang = () => setLang((prev) => (prev === 'en' ? 'ta' : 'en'));
 
-  // Non-blocking friendly Render wake-up status strip inside authenticated views
-  const ServerBanner =
-    serverStatus === 'connecting' ? (
-      <div className="mb-5 flex items-center gap-3 rounded-2xl border border-violet-500/25 bg-violet-500/10 px-4 py-3 text-xs sm:text-sm text-violet-800 dark:text-violet-200">
-        <Loader2 className="h-4 w-4 animate-spin shrink-0" />
-        <div className="min-w-0">
-          <p className="font-semibold">{t.connectingServer}</p>
-          <p className="text-[11px] opacity-80">{t.connectingHint}</p>
-        </div>
+  // Mobile-friendly compact mode strip shown when checking or in Local Demo Mode
+  const StatusStrip =
+    apiMode === 'checking' && isLoadingInitial ? (
+      <div className="mb-4 flex items-center gap-2.5 rounded-2xl border border-violet-500/25 bg-violet-500/10 px-4 py-2.5 text-xs text-violet-800 dark:text-violet-200">
+        <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" />
+        <span className="font-medium">{t.connectingServer}</span>
       </div>
-    ) : serverStatus === 'error' ? (
-      <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-xs sm:text-sm text-rose-700 dark:text-rose-200">
-        <p className="font-medium">{serverError || 'Unable to reach Pixora backend.'}</p>
+    ) : apiMode === 'local' ? (
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-500/30 bg-amber-500/10 px-4 py-2 text-xs text-amber-800 dark:text-amber-200 md:hidden">
+        <span className="font-semibold">{t.localDemoMode} — All features active</span>
         <button
           type="button"
-          onClick={() => refreshData(session, true)}
-          className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-rose-600 px-3 text-xs font-semibold text-white hover:bg-rose-700 whitespace-nowrap shrink-0"
+          onClick={handleRetryLive}
+          className="inline-flex items-center gap-1 font-bold underline"
         >
-          <RefreshCw className="h-3.5 w-3.5" />
+          <RefreshCw className="h-3 w-3" />
           <span>{t.retryConnection}</span>
         </button>
-      </div>
-    ) : isRefreshing ? (
-      <div className="mb-4 flex items-center gap-2 text-xs text-slate-500 dark:text-[#9AA3B2]">
-        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-        <span>Syncing with Pixora server...</span>
       </div>
     ) : null;
 
@@ -460,6 +385,8 @@ export default function App() {
           onUpdateOrderStatus={handleUpdateOrderStatus}
           onBroadcast={handleBroadcast}
           onSignOut={handleSignOut}
+          apiMode={apiMode}
+          onRetryLive={handleRetryLive}
         />
       ) : (
         <AppShell
@@ -479,8 +406,10 @@ export default function App() {
           lang={lang}
           onToggleLang={toggleLang}
           onSignOut={handleSignOut}
+          apiMode={apiMode}
+          onRetryLive={handleRetryLive}
         >
-          {ServerBanner}
+          {StatusStrip}
 
           {activeView === 'home' && (
             <HomeView
@@ -496,7 +425,7 @@ export default function App() {
               onToast={toast}
               photoSearchOpen={photoSearchOpen}
               onClosePhotoSearch={() => setPhotoSearchOpen(false)}
-              isLoading={serverStatus === 'connecting'}
+              isLoading={isLoadingInitial && products.length === 0}
             />
           )}
 
