@@ -88,7 +88,7 @@ export const SEED_SHOPS: Shop[] = [
     reviewCount: 209,
     categories: ['Chocolates', 'Kids', 'Friends', 'AI Pencil Art'],
     bio: 'Modern personalization house specializing in graphite portrait sketches, gourmet chocolate bouquets, custom ceramic mugs, and playful kids room frames.',
-    bannerGradient: 'linear-gradient(135deg, #2D1B4E 0%, #7C3AED 55%, #FF4B91 100%)',
+    bannerGradient: 'linear-gradient(135deg, #121C1A 0%, #1E443B 55%, #2E7D6B 100%)',
     image: '/src/assets/images/product_pencil_sketch_1798543940222.jpg',
   },
 ];

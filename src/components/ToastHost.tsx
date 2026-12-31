@@ -22,15 +22,15 @@ export const ToastHost: React.FC<ToastHostProps> = ({ toasts, onDismiss }) => {
           ) : toast.tone === 'error' ? (
             <AlertCircle className="h-4 w-4 text-rose-500 shrink-0" />
           ) : toast.tone === 'warning' ? (
-            <AlertCircle className="h-4 w-4 text-amber-500 shrink-0" />
+            <AlertCircle className="h-4 w-4 text-[#EAB308] shrink-0" />
           ) : (
-            <Info className="h-4 w-4 text-violet-500 shrink-0" />
+            <Info className="h-4 w-4 text-p-accent dark:text-p-accent-soft shrink-0" />
           );
 
         return (
           <div
             key={toast.id}
-            className="pixora-toast pointer-events-auto flex w-full items-center gap-3 rounded-2xl border border-slate-200/80 dark:border-white/10 bg-white/95 dark:bg-[#161A26]/95 px-4 py-3 text-sm text-slate-900 dark:text-[#F4F6FA] shadow-xl backdrop-blur-md"
+            className="pixora-toast pointer-events-auto flex w-full items-center gap-3 rounded-2xl border border-p-border bg-white/95 dark:bg-p-surface/95 px-4 py-3 text-sm text-p-text shadow-sm backdrop-blur-md"
           >
             {icon}
             <p className="flex-1 text-xs sm:text-sm font-medium leading-snug">{toast.message}</p>

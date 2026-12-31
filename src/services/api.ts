@@ -6,6 +6,7 @@ import {
   SEED_SHOPS,
 } from '../data/seed';
 import {
+  AdminCredentials,
   ApiNotification,
   ApiOrder,
   ApiProduct,
@@ -21,6 +22,7 @@ import {
   ProductCategory,
   Review,
   Shop,
+  SiteSettings,
   SupportQuery,
   UserRole,
   WallColorTone,
@@ -61,6 +63,9 @@ export function subscribeApiMode(listener: ApiModeListener): () => void {
 
 const KEYS = {
   products: 'pixora_products_v1',
+  shops: 'pixora_shops_v1',
+  siteSettings: 'pixora_site_settings_v1',
+  adminCreds: 'pixora_admin_creds_v1',
   orders: 'pixora_orders_v1',
   reviews: 'pixora_reviews_v1',
   notifications: 'pixora_notifications_v1',
@@ -72,6 +77,16 @@ const KEYS = {
   recentWatch: 'pixora_recent_watch_v1',
   readNotifications: 'pixora_read_notifs_v1',
 } as const;
+
+const DEFAULT_ADMIN_CREDS: AdminCredentials = {
+  adminId: 'admin',
+  password: 'pixora123',
+};
+
+const DEFAULT_SITE_SETTINGS: SiteSettings = {
+  supportPhone: '+91 98765 00000',
+  supportEmail: 'support@pixoraapp.in',
+};
 
 export class ApiError extends Error {
   status?: number;
@@ -104,17 +119,30 @@ function writeStore<T>(key: string, value: T): void {
 }
 
 function ensureLocalSeeded(): void {
-  if (!window.localStorage.getItem(KEYS.products)) {
-    writeStore(KEYS.products, SEED_PRODUCTS);
-  }
-  if (!window.localStorage.getItem(KEYS.orders)) {
-    writeStore(KEYS.orders, SEED_ORDERS);
-  }
-  if (!window.localStorage.getItem(KEYS.reviews)) {
-    writeStore(KEYS.reviews, SEED_REVIEWS);
-  }
-  if (!window.localStorage.getItem(KEYS.notifications)) {
-    writeStore(KEYS.notifications, SEED_NOTIFICATIONS);
+  try {
+    if (!window.localStorage.getItem(KEYS.products)) {
+      writeStore(KEYS.products, SEED_PRODUCTS);
+    }
+    if (!window.localStorage.getItem(KEYS.shops)) {
+      writeStore(KEYS.shops, SEED_SHOPS);
+    }
+    if (!window.localStorage.getItem(KEYS.siteSettings)) {
+      writeStore(KEYS.siteSettings, DEFAULT_SITE_SETTINGS);
+    }
+    if (!window.localStorage.getItem(KEYS.adminCreds)) {
+      writeStore(KEYS.adminCreds, DEFAULT_ADMIN_CREDS);
+    }
+    if (!window.localStorage.getItem(KEYS.orders)) {
+      writeStore(KEYS.orders, SEED_ORDERS);
+    }
+    if (!window.localStorage.getItem(KEYS.reviews)) {
+      writeStore(KEYS.reviews, SEED_REVIEWS);
+    }
+    if (!window.localStorage.getItem(KEYS.notifications)) {
+      writeStore(KEYS.notifications, SEED_NOTIFICATIONS);
+    }
+  } catch {
+    // Ignore restricted storage environments
   }
 }
 
@@ -348,8 +376,81 @@ export async function probeLiveServer(): Promise<boolean> {
   }
 }
 
+export function getAdminCredentials(): AdminCredentials {
+  ensureLocalSeeded();
+  const stored = readStore<Partial<AdminCredentials>>(KEYS.adminCreds, DEFAULT_ADMIN_CREDS);
+  return {
+    adminId: (stored.adminId || DEFAULT_ADMIN_CREDS.adminId).trim(),
+    password: stored.password || DEFAULT_ADMIN_CREDS.password,
+  };
+}
+
+export function saveAdminCredentials(next: AdminCredentials): AdminCredentials {
+  const cleaned: AdminCredentials = {
+    adminId: next.adminId.trim() || DEFAULT_ADMIN_CREDS.adminId,
+    password: next.password,
+  };
+  writeStore(KEYS.adminCreds, cleaned);
+  return cleaned;
+}
+
+export function verifyAdminLogin(
+  adminId: string,
+  password: string
+): { verified: boolean; adminId: string } {
+  const creds = getAdminCredentials();
+  const idOk = adminId.trim().toLowerCase() === creds.adminId.toLowerCase();
+  const pwOk = password === creds.password;
+  return { verified: idOk && pwOk, adminId: creds.adminId };
+}
+
+export function getSiteSettings(): SiteSettings {
+  ensureLocalSeeded();
+  const stored = readStore<Partial<SiteSettings>>(KEYS.siteSettings, DEFAULT_SITE_SETTINGS);
+  return {
+    supportPhone: stored.supportPhone?.trim() || DEFAULT_SITE_SETTINGS.supportPhone,
+    supportEmail: stored.supportEmail?.trim() || DEFAULT_SITE_SETTINGS.supportEmail,
+  };
+}
+
+export function saveSiteSettings(next: SiteSettings): SiteSettings {
+  const cleaned: SiteSettings = {
+    supportPhone: next.supportPhone.trim() || DEFAULT_SITE_SETTINGS.supportPhone,
+    supportEmail: next.supportEmail.trim() || DEFAULT_SITE_SETTINGS.supportEmail,
+  };
+  writeStore(KEYS.siteSettings, cleaned);
+  return cleaned;
+}
+
 export function getShops(): Shop[] {
-  return SEED_SHOPS;
+  ensureLocalSeeded();
+  const list = readStore<Shop[]>(KEYS.shops, SEED_SHOPS);
+  return list.length > 0 ? list : SEED_SHOPS;
+}
+
+export function createShop(input: Omit<Shop, 'id'>): Shop[] {
+  const current = getShops();
+  const newShop: Shop = {
+    ...input,
+    id: `shop-${Date.now()}`,
+  };
+  const next = [...current, newShop];
+  writeStore(KEYS.shops, next);
+  return next;
+}
+
+export function updateShop(updated: Shop): Shop[] {
+  const current = getShops();
+  const next = current.map((s) => (s.id === updated.id ? updated : s));
+  writeStore(KEYS.shops, next);
+  return next;
+}
+
+export function deleteShop(id: string): Shop[] {
+  const current = getShops();
+  const next = current.filter((s) => s.id !== id);
+  writeStore(KEYS.shops, next);
+  return next;
 }
 
 // POST /auth/send-otp — JSON body: { mobile, role }
@@ -409,7 +510,10 @@ export async function verifyOtp(
       data?.status === 'verified' ||
       Boolean(data?.token) ||
       Boolean(data?.user) ||
-      (data?.verified !== false && data?.success !== false && !data?.detail);
+      (data?.verified !== false &&
+        data?.success !== false &&
+        !data?.detail &&
+        !data?.error);
 
     const userObj = data?.user;
     const resolvedRole = (data?.role || userObj?.role || requestedRole) as UserRole;
@@ -573,7 +677,21 @@ export async function fetchProducts(): Promise<Product[]> {
     const data = await apiRequest<unknown>('/products', { method: 'GET' });
     const list = extractArray<ApiProduct>(data, ['products', 'data', 'items']);
     if (list.length > 0) {
-      const normalized = list.map(normalizeProduct);
+      const localList = readStore<Product[]>(KEYS.products, SEED_PRODUCTS);
+      const localMap = new Map(localList.map((p) => [p.id, p]));
+      const normalized = list.map((raw, idx) => {
+        const base = normalizeProduct(raw, idx);
+        const existing = localMap.get(base.id);
+        return existing
+          ? {
+              ...base,
+              image: raw.image ? base.image : existing.image || base.image,
+              description: raw.description || existing.description || base.description,
+              artworkVariant:
+                raw.image || existing.image ? 'photo' : base.artworkVariant || existing.artworkVariant,
+            }
+          : base;
+      });
       writeStore(KEYS.products, normalized);
       return normalized;
     }
@@ -590,6 +708,8 @@ export async function createProduct(input: {
   price: number;
   shop: string;
   wallColor: WallColorTone;
+  description?: string;
+  image?: string;
 }): Promise<Product> {
   const body = {
     name: input.name,
@@ -611,36 +731,86 @@ export async function createProduct(input: {
       data && typeof data === 'object' && 'product' in data && data.product
         ? data.product
         : { ...body, id: (data as { id?: string | number })?.id ?? `prod-${Date.now()}` };
-    const product = normalizeProduct(createdRaw as ApiProduct, 0);
+    const product: Product = {
+      ...normalizeProduct(createdRaw as ApiProduct, 0),
+      description: input.description,
+      image: input.image || normalizeProduct(createdRaw as ApiProduct, 0).image,
+      artworkVariant: input.image
+        ? 'photo'
+        : normalizeProduct(createdRaw as ApiProduct, 0).artworkVariant,
+    };
     const localList = readStore<Product[]>(KEYS.products, SEED_PRODUCTS);
     writeStore(KEYS.products, [product, ...localList.filter((p) => p.id !== product.id)]);
     return product;
   } catch {
     ensureLocalSeeded();
     const localList = readStore<Product[]>(KEYS.products, SEED_PRODUCTS);
-    const product = normalizeProduct({ ...body, id: `prod-${Date.now()}` }, 0);
+    const base = normalizeProduct({ ...body, id: `prod-${Date.now()}` }, 0);
+    const product: Product = {
+      ...base,
+      description: input.description,
+      image: input.image || base.image,
+      artworkVariant: input.image ? 'photo' : base.artworkVariant,
+    };
     writeStore(KEYS.products, [product, ...localList]);
     return product;
   }
 }
 
-// PUT /products/{id} — JSON body: { price }
-export async function updateProductPrice(id: string, price: number): Promise<void> {
+// PUT /products/{id} — updates full product locally & syncs price/fields with backend
+export async function updateProduct(
+  id: string,
+  patch: Partial<Pick<Product, 'name' | 'category' | 'price' | 'shop' | 'wallColor' | 'description' | 'image'>>
+): Promise<void> {
+  const payload: Record<string, unknown> = {};
+  if (patch.price !== undefined) payload.price = Number(patch.price);
+  if (patch.name !== undefined) payload.name = patch.name;
+  if (patch.category !== undefined) payload.category = patch.category;
+  if (patch.shop !== undefined) payload.shop = patch.shop;
+  if (patch.wallColor !== undefined) payload.wall_color = patch.wallColor;
+  if (patch.description !== undefined) payload.description = patch.description;
+  if (patch.image !== undefined) payload.image = patch.image;
+
   try {
     await apiRequest<unknown>(`/products/${encodeURIComponent(id)}`, {
       method: 'PUT',
-      body: JSON.stringify({ price: Number(price) }),
+      body: JSON.stringify(payload),
     });
   } catch {
-    // Fall through to local update
+    // Fallback: try minimal { price } update for strict FastAPI schemas
+    if (patch.price !== undefined) {
+      try {
+        await apiRequest<unknown>(`/products/${encodeURIComponent(id)}`, {
+          method: 'PUT',
+          body: JSON.stringify({ price: Number(patch.price) }),
+        });
+      } catch {
+        // Fall through to local update
+      }
+    }
   }
 
   ensureLocalSeeded();
   const localList = readStore<Product[]>(KEYS.products, SEED_PRODUCTS);
   writeStore(
     KEYS.products,
-    localList.map((p) => (p.id === id ? { ...p, price: Number(price) } : p))
+    localList.map((p) => {
+      if (p.id !== id) return p;
+      const nextImg = patch.image !== undefined ? patch.image || undefined : p.image;
+      return {
+        ...p,
+        ...patch,
+        price: patch.price !== undefined ? Number(patch.price) : p.price,
+        image: nextImg,
+        artworkVariant: nextImg ? 'photo' : p.artworkVariant,
+      };
+    })
   );
+}
+
+// PUT /products/{id} — JSON body: { price }
+export async function updateProductPrice(id: string, price: number): Promise<void> {
+  return updateProduct(id, { price });
 }
 
 // DELETE /products/{id}
@@ -703,6 +873,13 @@ export async function createOrder(params: {
           };
 
     created = normalizeOrder(rawOrder as ApiOrder, 0);
+    if (params.note && !created.note) {
+      created.note = params.note;
+    }
+    if (params.isVip && created.originalPrice <= created.price) {
+      created.originalPrice = params.product.price;
+      created.vipDiscountApplied = created.originalPrice > created.price;
+    }
   } catch {
     created = {
       id: `PXR-${Math.floor(1000 + Math.random() * 9000)}`,
@@ -899,7 +1076,17 @@ export async function fetchNotifications(mobile?: string): Promise<AppNotificati
   try {
     const data = await apiRequest<unknown>('/notifications', { method: 'GET' });
     const list = extractArray<ApiNotification>(data, ['notifications', 'data', 'items']);
-    return list.map((raw, i) => normalizeNotification(raw, i, readSet));
+    const liveItems = list.map((raw, i) => normalizeNotification(raw, i, readSet));
+    const localPersonal = readStore<AppNotification[]>(KEYS.notifications, [])
+      .filter((n) => n.targetMobile && (!mobile || n.targetMobile === mobile))
+      .map((n) => ({
+        ...n,
+        readBy: readSet.has(n.id)
+          ? Array.from(new Set([...(n.readBy || []), '__local__']))
+          : n.readBy || [],
+      }));
+    const seen = new Set(liveItems.map((n) => n.id));
+    return [...localPersonal.filter((n) => !seen.has(n.id)), ...liveItems];
   } catch {
     const localList = readStore<AppNotification[]>(KEYS.notifications, SEED_NOTIFICATIONS);
     return localList

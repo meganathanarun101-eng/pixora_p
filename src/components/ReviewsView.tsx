@@ -52,6 +52,11 @@ export const ReviewsView: React.FC<ReviewsViewProps> = ({
 
     const reader = new FileReader();
     reader.onload = () => setMediaPreview(String(reader.result));
+    reader.onerror = () => {
+      setMediaFile(null);
+      setMediaPreview(null);
+      setMediaType(undefined);
+    };
     reader.readAsDataURL(file);
   };
 
@@ -82,22 +87,22 @@ export const ReviewsView: React.FC<ReviewsViewProps> = ({
     <div className="space-y-7 pixora-enter">
       <div>
         <h1 className="font-display text-2xl font-bold sm:text-3xl">{t.reviewsTitle}</h1>
-        <p className="mt-1 text-sm text-slate-600 dark:text-[#9AA3B2]">{t.reviewsSubtitle}</p>
+        <p className="mt-1 text-sm text-p-muted">{t.reviewsSubtitle}</p>
       </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         {/* Submit Review Form */}
-        <form onSubmit={handleSubmit} className="pixora-card rounded-3xl p-6 space-y-4 lg:col-span-5 h-fit">
+        <form onSubmit={handleSubmit} className="pixora-card rounded-2xl p-6 space-y-4 lg:col-span-5 h-fit">
           <h2 className="font-display text-xl font-semibold">Write a Review</h2>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300">
+            <label className="block text-xs font-semibold text-p-muted dark:text-slate-300">
               Select Studio
             </label>
             <select
               value={selectedShop}
               onChange={(e) => setSelectedShop(e.target.value)}
-              className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0E111A] px-3 text-sm outline-none"
+              className="mt-1.5 h-11 w-full rounded-xl border border-p-border bg-white dark:bg-p-bg px-3 text-sm outline-none"
             >
               {shops.map((s) => (
                 <option key={s.id} value={s.name}>
@@ -108,21 +113,21 @@ export const ReviewsView: React.FC<ReviewsViewProps> = ({
           </div>
 
           <div>
-            <p className="text-xs font-semibold text-slate-600 dark:text-slate-300">Rating</p>
+            <p className="text-xs font-semibold text-p-muted dark:text-slate-300">Rating</p>
             <div className="mt-2 flex items-center gap-1.5">
               {[1, 2, 3, 4, 5].map((star) => (
                 <button
                   key={star}
                   type="button"
                   onClick={() => setRating(star)}
-                  className="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 dark:border-white/10 hover:scale-105 transition-transform"
+                  className="flex h-10 w-10 items-center justify-center rounded-xl border border-p-border hover:scale-105 transition-transform"
                   aria-label={`Rate ${star} stars`}
                 >
                   <Star
                     className={`h-5 w-5 ${
                       star <= rating
-                        ? 'fill-amber-400 text-amber-400'
-                        : 'text-slate-300 dark:text-slate-600'
+                        ? 'fill-[#EAB308] text-[#EAB308]'
+                        : 'text-slate-300 dark:text-p-muted'
                     }`}
                   />
                 </button>
@@ -131,7 +136,7 @@ export const ReviewsView: React.FC<ReviewsViewProps> = ({
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300">
+            <label className="block text-xs font-semibold text-p-muted dark:text-slate-300">
               Your Experience
             </label>
             <textarea
@@ -140,13 +145,13 @@ export const ReviewsView: React.FC<ReviewsViewProps> = ({
               value={comment}
               onChange={(e) => setComment(e.target.value)}
               placeholder="Share frame quality, packaging, delivery speed, or sketch likeness..."
-              className="mt-1.5 w-full rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0E111A] p-3 text-sm outline-none focus:border-[#E11D48] dark:focus:border-[#FF4B91]"
+              className="mt-1.5 w-full rounded-xl border border-p-border bg-white dark:bg-p-bg p-3 text-sm outline-none focus:border-p-accent"
             />
           </div>
 
           <div>
-            <label className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 dark:border-white/20 py-3.5 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:border-[#E11D48] dark:hover:border-[#FF4B91]">
-              <ImagePlus className="h-4 w-4 text-[#E11D48] dark:text-[#FF4B91]" />
+            <label className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 dark:border-white/20 py-3.5 text-xs font-semibold text-p-muted dark:text-slate-300 hover:border-p-accent">
+              <ImagePlus className="h-4 w-4 text-p-accent dark:text-p-accent-soft" />
               <span>Upload Photo or Video (JPG, PNG, MP4)</span>
               <input
                 type="file"
@@ -155,12 +160,13 @@ export const ReviewsView: React.FC<ReviewsViewProps> = ({
                 onChange={(e) => {
                   const f = e.target.files?.[0];
                   if (f) handleFileChange(f);
+                  e.target.value = '';
                 }}
               />
             </label>
 
             {mediaPreview && (
-              <div className="relative mt-3 overflow-hidden rounded-2xl border border-slate-200 dark:border-white/10">
+              <div className="relative mt-3 overflow-hidden rounded-2xl border border-p-border">
                 {mediaType === 'video' ? (
                   <video src={mediaPreview} controls className="max-h-48 w-full bg-black" />
                 ) : (
@@ -202,7 +208,7 @@ export const ReviewsView: React.FC<ReviewsViewProps> = ({
                 className={`h-9 rounded-full px-4 text-xs font-semibold whitespace-nowrap shrink-0 transition-all ${
                   filterShop === name
                     ? 'pixora-gradient text-white'
-                    : 'border border-slate-200 dark:border-white/10 bg-white dark:bg-white/5 text-slate-600 dark:text-[#9AA3B2]'
+                    : 'border border-p-border bg-white dark:bg-white/5 text-p-muted'
                 }`}
               >
                 {name}
@@ -211,12 +217,16 @@ export const ReviewsView: React.FC<ReviewsViewProps> = ({
           </div>
 
           <div className="space-y-4">
-            {visibleReviews.map((review) => (
-              <article key={review.id} className="pixora-card rounded-3xl p-5 space-y-3">
+            {visibleReviews.length === 0 ? (
+              <div className="pixora-card rounded-2xl py-12 px-6 text-center text-sm text-p-muted">
+                No reviews yet for {filterShop}. Be the first to share your experience.
+              </div>
+            ) : visibleReviews.map((review) => (
+              <article key={review.id} className="pixora-card rounded-2xl p-5 space-y-3">
                 <div className="flex items-start justify-between gap-4">
                   <div>
                     <p className="text-sm font-semibold tabular-nums">{maskMobile(review.mobile)}</p>
-                    <p className="text-xs text-slate-500 dark:text-[#9AA3B2]">
+                    <p className="text-xs text-p-muted">
                       {review.shop} ·{' '}
                       {new Date(review.createdAt).toLocaleDateString('en-IN', {
                         day: 'numeric',
@@ -230,7 +240,7 @@ export const ReviewsView: React.FC<ReviewsViewProps> = ({
                       <Star
                         key={idx}
                         className={`h-4 w-4 ${
-                          idx < review.rating ? 'fill-amber-400 text-amber-400' : 'text-slate-300 dark:text-slate-600'
+                          idx < review.rating ? 'fill-[#EAB308] text-[#EAB308]' : 'text-slate-300 dark:text-p-muted'
                         }`}
                       />
                     ))}
@@ -254,7 +264,7 @@ export const ReviewsView: React.FC<ReviewsViewProps> = ({
                   <button
                     type="button"
                     onClick={() => setLightboxUrl(review.mediaUrl || null)}
-                    className="block overflow-hidden rounded-2xl border border-slate-200 dark:border-white/10"
+                    className="block overflow-hidden rounded-2xl border border-p-border"
                   >
                     <img
                       src={review.mediaUrl}

@@ -2,7 +2,7 @@ import { Language, OrderStatus, ProductCategory } from '../types/pixora';
 
 export const CATEGORY_TA: Record<'All' | ProductCategory, string> = {
   All: 'அனைத்தும்',
-  Frames: 'பிரேம்கள்',
+  Frames: 'புகைப்பட பிரேம்கள்',
   'Customised Gifts': 'தனிப்பயன் பரிசுகள்',
   'Resin Arts': 'ரெசின் கலை',
   'AI Pencil Art': 'AI பென்சில் ஓவியம்',
@@ -13,6 +13,21 @@ export const CATEGORY_TA: Record<'All' | ProductCategory, string> = {
   Friends: 'நண்பர்கள்',
   Chocolates: 'சாக்லேட்கள்',
   'Couples Combo': 'ஜோடி காம்போ',
+};
+
+export const CATEGORY_DISPLAY_EN: Record<'All' | ProductCategory, string> = {
+  All: 'All',
+  Frames: 'Photo Frames',
+  'Customised Gifts': 'Customised Gifts',
+  'Resin Arts': 'Resin Art',
+  'AI Pencil Art': 'AI Pencil Art',
+  Anniversary: 'Anniversary',
+  Birthday: 'Birthday',
+  Love: 'Love',
+  Kids: 'Kids',
+  Friends: 'Friends',
+  Chocolates: 'Chocolates',
+  'Couples Combo': 'Couples Combo',
 };
 
 export const STATUS_TA: Record<OrderStatus, string> = {
@@ -28,9 +43,9 @@ const en = {
   brand: 'Pixora',
   tagline: 'Custom Frames, Resin Art & AI Gift Studio',
   getStarted: 'Get Started',
-  heroHeadline: 'Turn Memories Into Timeless Art',
+  heroHeadline: 'Crafted by hand, made to keep',
   heroSubtitle:
-    'Tamil Nadu’s hyperlocal studio marketplace for hand-carved frames, ocean resin art, instant AI pencil sketches, and wedding photography pre-booking.',
+    'Browse custom frames, resin arts, gifts & AI sketches from verified studios.',
   trustFrames: '500+ Custom Frames',
   trustRating: '4.8★ Rated Studios',
   trustStudio: 'Instant AI Studio',
@@ -42,52 +57,52 @@ const en = {
   verifyOtp: 'Verify & Continue',
   resendIn: 'Resend in',
   resendOtp: 'Resend OTP',
-  demoOtpNote: 'Demo OTP fallback active (live SMS backend disconnected). Use code:',
+  demoOtpNote: 'Demo OTP fallback active. Use code:',
   changeNumber: 'Change number',
   // Navigation
-  navHome: 'Home',
+  navHome: 'Explore',
   navShops: 'Shops',
   navWallMatcher: 'Wall Matcher',
-  navStudio: 'AI Studio',
-  navWedding: 'Wedding',
+  navStudio: 'Tools',
+  navWedding: 'Weddings',
   navReviews: 'Reviews',
-  navVip: 'VIP Pass',
+  navVip: 'VIP',
   navOrders: 'Orders',
   navProfile: 'Profile',
-  navAdmin: 'Admin Console',
+  navAdmin: 'Admin',
   signOut: 'Sign Out',
   // Home
-  searchPlaceholder: 'Search frames, resin clocks, shops, or wall tone...',
+  searchPlaceholder: 'Search frames, resin, gifts, makers...',
   photoSearch: 'Photo Search',
-  discoverTitle: 'Curated Studio Collection',
-  discoverSubtitle: 'Handcrafted by verified local studios in Edappadi, Salem, and Erode.',
+  discoverTitle: 'Crafted by hand, made to keep',
+  discoverSubtitle: 'Browse custom frames, resin arts, gifts & AI sketches from verified studios.',
   orderNow: 'Order Now',
   share: 'Share',
   bestFor: 'Best for:',
   recentWatch: 'Recently Viewed & Ordered',
   noProductsFound: 'No matching gifts found',
   clearFilters: 'Clear filters',
-  vipDiscountNote: '15% VIP price applied',
+  vipDiscountNote: '15% VIP applied',
   // Orders
   myOrdersTitle: 'My Orders',
   myOrdersSubtitle: 'Track production and delivery across every partner studio.',
   noOrdersYet: 'You have not placed any orders yet.',
-  browseCatalog: 'Browse catalog',
+  browseCatalog: 'Explore catalog',
   // Shops
   shopsTitle: 'Partner Studios',
-  shopsSubtitle: 'Verified Tamil Nadu workshops crafting custom frames, resin clocks, and portraits.',
+  shopsSubtitle: 'Verified Tamil Nadu workshops crafting custom frames, resin art, and portraits.',
   openNow: 'Open Now',
   closedNow: 'Closed',
   ownerLabel: 'Owner',
   productsFromShop: 'Collection from',
   // Wall Matcher
-  wallTitle: 'AI Wall Frame Detector',
+  wallTitle: 'AI Wall Frame Matcher',
   wallSubtitle: 'Upload a photo of your room wall to analyze tone and preview matching frames live.',
   uploadWall: 'Upload Wall Photo',
   detectedTone: 'Detected Wall Tone',
   matchedFrames: 'Recommended Frames',
   // Studio
-  studioTitle: 'AI Creative Studio',
+  studioTitle: 'AI Creative Tools',
   studioSubtitle: 'Convert portraits into graphite pencil sketches or compose multi-photo collages.',
   tabSketch: 'AI Pencil Sketch',
   tabCollage: 'Photo Collage Maker',
@@ -122,19 +137,33 @@ const en = {
   tabBroadcast: 'Broadcast',
   tabAccount: 'My Account',
   connectingServer: 'Connecting to Pixora server...',
-  connectingHint: 'Checking Render backend. Switching to Local Demo Mode automatically if asleep.',
+  connectingHint: 'Checking Render backend. Switching to Demo Mode automatically if asleep.',
   retryConnection: 'Retry Live',
-  liveMode: 'Live',
-  localDemoMode: 'Local Demo Mode',
+  liveMode: 'Live Backend',
+  localDemoMode: 'Demo Mode',
+  // Share
+  help: 'Help',
+  shareGalleryTitle: 'Share Pixora Gallery',
+  shareItemTitle: 'Share Item',
+  shareSubtitle: 'Send via app or copy direct link',
+  shareLinkLabel: 'Share Link',
+  copyLink: 'Copy Link',
+  copied: 'Copied!',
+  pressCtrlC: 'Press Ctrl+C to copy',
+  moreShareOptions: 'More Share Options',
+  shareGalleryText:
+    'Discover handcrafted photo frames, resin art, AI pencil sketches & personalized gifts from verified Tamil Nadu studios on Pixora.',
+  shareToastCopied: 'Link copied — ready to paste anywhere',
+  shareToastManual: 'Link selected — press Ctrl+C to copy',
 };
 
 const ta: typeof en = {
   brand: 'பிக்சோரா',
   tagline: 'தனிப்பயன் பிரேம்கள், ரெசின் கலை & AI பரிசு ஸ்டுடியோ',
   getStarted: 'தொடங்கவும்',
-  heroHeadline: 'நினைவுகளை காலமற்ற கலையாக மாற்றுங்கள்',
+  heroHeadline: 'கையால் செய்யப்பட்டவை, நினைவில் நிற்பவை',
   heroSubtitle:
-    'எடப்பாடி, சேலம் மற்றும் ஈரோட்டின் நம்பகமான ஸ்டுடியோக்களில் இருந்து கைவினை பிரேம்கள், ரெசின் கடிகாரங்கள், AI பென்சில் ஓவியங்கள் மற்றும் திருமண புகைப்பட முன்பதிவு.',
+    'சரிபார்க்கப்பட்ட ஸ்டுடியோக்களின் தனிப்பயன் பிரேம்கள், ரெசின் கலை, பரிசுகள் மற்றும் AI ஓவியங்கள்.',
   trustFrames: '500+ தனிப்பயன் பிரேம்கள்',
   trustRating: '4.8★ மதிப்பீடு',
   trustStudio: 'உடனடி AI ஸ்டுடியோ',
@@ -146,32 +175,32 @@ const ta: typeof en = {
   verifyOtp: 'சரிபார்த்து தொடரவும்',
   resendIn: 'மீண்டும் அனுப்ப',
   resendOtp: 'OTP மீண்டும் அனுப்பு',
-  demoOtpNote: 'டெமோ OTP பயன்முறை செயலில் உள்ளது (SMS சேவையகம் இணைக்கப்படவில்லை). குறியீடு:',
+  demoOtpNote: 'டெமோ OTP பயன்முறை செயலில் உள்ளது. குறியீடு:',
   changeNumber: 'எண்ணை மாற்றவும்',
   // Navigation
-  navHome: 'முகப்பு',
+  navHome: 'ஆராய்க',
   navShops: 'கடைகள்',
   navWallMatcher: 'சுவர் பொருத்தம்',
-  navStudio: 'AI ஸ்டுடியோ',
+  navStudio: 'கருவிகள்',
   navWedding: 'திருமணம்',
   navReviews: 'மதிப்புரை',
-  navVip: 'VIP அட்டை',
+  navVip: 'VIP',
   navOrders: 'ஆர்டர்கள்',
   navProfile: 'சுயவிவரம்',
   navAdmin: 'நிர்வாகம்',
   signOut: 'வெளியேறு',
   // Home
-  searchPlaceholder: 'பிரேம்கள், ரெசின் கலை, கடைகள் அல்லது சுவர் நிறத்தைத் தேடவும்...',
+  searchPlaceholder: 'பிரேம்கள், ரெசின், பரிசுகள், கடைகள் தேடுக...',
   photoSearch: 'படத் தேடல்',
-  discoverTitle: 'தேர்ந்தெடுக்கப்பட்ட சேகரிப்பு',
-  discoverSubtitle: 'எடப்பாடி, சேலம் மற்றும் ஈரோடு கலைஞர்களின் கைவினை படைப்புகள்.',
+  discoverTitle: 'கையால் செய்யப்பட்டவை, நினைவில் நிற்பவை',
+  discoverSubtitle: 'சரிபார்க்கப்பட்ட ஸ்டுடியோக்களின் தனிப்பயன் பிரேம்கள், ரெசின் கலை, பரிசுகள் மற்றும் AI ஓவியங்கள்.',
   orderNow: 'ஆர்டர் செய்க',
   share: 'பகிர்',
   bestFor: 'ஏற்ற சுவர்:',
   recentWatch: 'சமீபத்தில் பார்த்தவை & ஆர்டர் செய்தவை',
   noProductsFound: 'பொருத்தமான பரிசுகள் இல்லை',
   clearFilters: 'வடிகட்டியை நீக்கு',
-  vipDiscountNote: '15% VIP தள்ளுபடி சேர்க்கப்பட்டது',
+  vipDiscountNote: '15% VIP தள்ளுபடி',
   // Orders
   myOrdersTitle: 'எனது ஆர்டர்கள்',
   myOrdersSubtitle: 'ஒவ்வொரு ஸ்டுடியோவின் தயாரிப்பு மற்றும் டெலிவரி நிலை.',
@@ -185,13 +214,13 @@ const ta: typeof en = {
   ownerLabel: 'உரிமையாளர்',
   productsFromShop: 'சேகரிப்புகள்:',
   // Wall Matcher
-  wallTitle: 'AI சுவர் பிரேம் கண்டறிதல்',
+  wallTitle: 'AI சுவர் பிரேம் பொருத்தம்',
   wallSubtitle: 'உங்கள் அறை சுவர் படத்தை பதிவேற்றி பொருத்தமான பிரேம்களை நேரில் காணுங்கள்.',
   uploadWall: 'சுவர் படத்தை பதிவேற்று',
   detectedTone: 'கண்டறியப்பட்ட சுவர் நிறம்',
   matchedFrames: 'பரிந்துரைக்கப்பட்ட பிரேம்கள்',
   // Studio
-  studioTitle: 'AI கிரியேட்டிவ் ஸ்டுடியோ',
+  studioTitle: 'AI கிரியேட்டிவ் கருவிகள்',
   studioSubtitle: 'புகைப்படங்களை பென்சில் ஓவியமாகவும், கொலாஜாகவும் உடனடியாக உருவாக்குங்கள்.',
   tabSketch: 'AI பென்சில் ஓவியம்',
   tabCollage: 'புகைப்பட கொலாஜ்',
@@ -226,10 +255,24 @@ const ta: typeof en = {
   tabBroadcast: 'அறிவிப்பு அனுப்பு',
   tabAccount: 'எனது கணக்கு',
   connectingServer: 'பிக்சோரா சேவையகத்துடன் இணைகிறது...',
-  connectingHint: 'சேவையகம் தொடங்கவில்லை என்றால் தானாக உள்ளூர் டெமோ பயன்முறை இயங்கும்.',
+  connectingHint: 'சேவையகம் தொடங்கவில்லை என்றால் தானாக டெமோ பயன்முறை இயங்கும்.',
   retryConnection: 'மீண்டும் இணை',
-  liveMode: 'நேரலை',
-  localDemoMode: 'உள்ளூர் டெமோ',
+  liveMode: 'Live Backend',
+  localDemoMode: 'Demo Mode',
+  // Share
+  help: 'உதவி',
+  shareGalleryTitle: 'பிக்சோரா கேலரியை பகிர்க',
+  shareItemTitle: 'பொருளைப் பகிர்க',
+  shareSubtitle: 'செயலி வழியாக அனுப்பவும் அல்லது இணைப்பை நகலெடுக்கவும்',
+  shareLinkLabel: 'பகிர்வு இணைப்பு',
+  copyLink: 'நகலெடு',
+  copied: 'நகலெடுக்கப்பட்டது!',
+  pressCtrlC: 'நகலெடுக்க Ctrl+C அழுத்தவும்',
+  moreShareOptions: 'மேலும் பகிர்வு விருப்பங்கள்',
+  shareGalleryText:
+    'தமிழ்நாட்டின் சரிபார்க்கப்பட்ட ஸ்டுடியோக்களின் பிரேம்கள், ரெசின் கலை, AI பென்சில் ஓவியம் & பரிசுகளை பிக்சோராவில் காணுங்கள்.',
+  shareToastCopied: 'இணைப்பு நகலெடுக்கப்பட்டது — எங்கும் ஒட்டிப் பகிரலாம்',
+  shareToastManual: 'இணைப்பு தேர்ந்தெடுக்கப்பட்டது — Ctrl+C அழுத்தி நகலெடுக்கவும்',
 };
 
 export function useT(lang: Language) {
@@ -237,7 +280,7 @@ export function useT(lang: Language) {
 }
 
 export function translateCategory(cat: 'All' | ProductCategory, lang: Language): string {
-  return lang === 'ta' ? CATEGORY_TA[cat] : cat;
+  return lang === 'ta' ? CATEGORY_TA[cat] : CATEGORY_DISPLAY_EN[cat];
 }
 
 export function translateStatus(status: OrderStatus, lang: Language): string {

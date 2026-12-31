@@ -1,27 +1,153 @@
 @import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *));
 
+@theme inline {
+  --color-p-bg: var(--pixora-bg);
+  --color-p-surface: var(--pixora-surface);
+  --color-p-bar: var(--pixora-bar);
+  --color-p-border: var(--pixora-border);
+  --color-p-text: var(--pixora-text);
+  --color-p-muted: var(--pixora-muted);
+  --color-p-accent: var(--pixora-accent);
+  --color-p-accent-hover: var(--pixora-accent-hover);
+  --color-p-accent-soft: var(--pixora-accent-soft);
+}
+
 @layer base {
-  :root {
+  /* Default: Emerald Pine (Calm Dark-Studio Boutique) */
+  :root,
+  :root[data-palette="pine"] {
     --font-display: 'Fraunces', 'Noto Sans Tamil', Georgia, serif;
     --font-sans: 'Plus Jakarta Sans', 'Noto Sans Tamil', system-ui, -apple-system, sans-serif;
+    --pixora-bg: #F7F5F0;
+    --pixora-surface: #FFFFFF;
+    --pixora-bar: #EFECE5;
+    --pixora-surface-elevated: rgba(247, 245, 240, 0.94);
+    --pixora-border: #E2DDD2;
+    --pixora-text: #141918;
+    --pixora-muted: #5C6B67;
+    --pixora-accent: #2E7D6B;
+    --pixora-accent-hover: #36917C;
+    --pixora-accent-soft: #66B8A3;
+    --pixora-accent-gradient: none;
+    --pixora-text-gradient: none;
+    --pixora-shadow: 0 1px 2px rgba(20, 25, 24, 0.04);
+  }
+
+  .dark,
+  .dark[data-palette="pine"] {
+    --pixora-bg: #0F1312;
+    --pixora-surface: #161B1A;
+    --pixora-bar: #161B1A;
+    --pixora-surface-elevated: rgba(15, 19, 18, 0.94);
+    --pixora-border: #232C29;
+    --pixora-text: #F2F1EC;
+    --pixora-muted: #94A39F;
+    --pixora-accent: #2E7D6B;
+    --pixora-accent-hover: #36917C;
+    --pixora-accent-soft: #66B8A3;
+    --pixora-accent-gradient: none;
+    --pixora-text-gradient: none;
+    --pixora-shadow: 0 1px 0 rgba(255, 255, 255, 0.02);
+  }
+
+  /* Pixora Rose (Original Vibrant Pink & Violet Palette) */
+  :root[data-palette="rose"] {
     --pixora-bg: #F6F7FB;
     --pixora-surface: #FFFFFF;
-    --pixora-surface-elevated: rgba(255, 255, 255, 0.92);
-    --pixora-border: rgba(15, 23, 42, 0.08);
+    --pixora-bar: #ECEEF5;
+    --pixora-surface-elevated: rgba(246, 247, 251, 0.92);
+    --pixora-border: #E2E6F0;
     --pixora-text: #0F172A;
     --pixora-muted: #64748B;
+    --pixora-accent: #E11D48;
+    --pixora-accent-hover: #BE123C;
+    --pixora-accent-soft: #FB7185;
+    --pixora-accent-gradient: linear-gradient(135deg, #E11D48 0%, #7C3AED 100%);
+    --pixora-text-gradient: linear-gradient(135deg, #E11D48 0%, #7C3AED 100%);
     --pixora-shadow: 0 8px 30px rgba(15, 23, 42, 0.06);
   }
 
-  .dark {
+  .dark[data-palette="rose"] {
     --pixora-bg: #0B0D14;
-    --pixora-surface: rgba(22, 26, 38, 0.85);
-    --pixora-surface-elevated: rgba(22, 26, 38, 0.94);
-    --pixora-border: rgba(255, 255, 255, 0.08);
+    --pixora-surface: #141824;
+    --pixora-bar: #10141F;
+    --pixora-surface-elevated: rgba(11, 13, 20, 0.92);
+    --pixora-border: #23293D;
     --pixora-text: #F4F6FA;
     --pixora-muted: #9AA3B2;
-    --pixora-shadow: 0 18px 48px rgba(0, 0, 0, 0.36);
+    --pixora-accent: #EC4899;
+    --pixora-accent-hover: #DB2777;
+    --pixora-accent-soft: #F472B6;
+    --pixora-accent-gradient: linear-gradient(135deg, #FF4B91 0%, #8B5CF6 100%);
+    --pixora-text-gradient: linear-gradient(135deg, #FF4B91 0%, #A78BFA 100%);
+    --pixora-shadow: 0 1px 0 rgba(255, 255, 255, 0.03);
+  }
+
+  /* Royal Gold (Warm Obsidian & Antique Brass) */
+  :root[data-palette="gold"] {
+    --pixora-bg: #FAF7F1;
+    --pixora-surface: #FFFFFF;
+    --pixora-bar: #F2ECE0;
+    --pixora-surface-elevated: rgba(250, 247, 241, 0.94);
+    --pixora-border: #E5DAC5;
+    --pixora-text: #1B1710;
+    --pixora-muted: #6C6250;
+    --pixora-accent: #A6791C;
+    --pixora-accent-hover: #8C6413;
+    --pixora-accent-soft: #E5C15D;
+    --pixora-accent-gradient: linear-gradient(135deg, #B98722 0%, #8C6413 100%);
+    --pixora-text-gradient: linear-gradient(135deg, #9C6F14 0%, #C79A3B 100%);
+    --pixora-shadow: 0 2px 10px rgba(27, 23, 16, 0.05);
+  }
+
+  .dark[data-palette="gold"] {
+    --pixora-bg: #100E0A;
+    --pixora-surface: #1A1712;
+    --pixora-bar: #16130E;
+    --pixora-surface-elevated: rgba(16, 14, 10, 0.94);
+    --pixora-border: #2D271E;
+    --pixora-text: #F5F1E8;
+    --pixora-muted: #A69D8B;
+    --pixora-accent: #B88725;
+    --pixora-accent-hover: #CC9A31;
+    --pixora-accent-soft: #E5C15D;
+    --pixora-accent-gradient: linear-gradient(135deg, #C79A3B 0%, #9E7216 100%);
+    --pixora-text-gradient: linear-gradient(135deg, #E5C15D 0%, #C79A3B 100%);
+    --pixora-shadow: 0 1px 0 rgba(255, 255, 255, 0.03);
+  }
+
+  /* Ocean Sapphire (Studio Navy & Cyan) */
+  :root[data-palette="ocean"] {
+    --pixora-bg: #F3F7FC;
+    --pixora-surface: #FFFFFF;
+    --pixora-bar: #E7EEF7;
+    --pixora-surface-elevated: rgba(243, 247, 252, 0.94);
+    --pixora-border: #D5E0EE;
+    --pixora-text: #0D1726;
+    --pixora-muted: #566882;
+    --pixora-accent: #2563EB;
+    --pixora-accent-hover: #1D4ED8;
+    --pixora-accent-soft: #38BDF8;
+    --pixora-accent-gradient: linear-gradient(135deg, #2563EB 0%, #0891B2 100%);
+    --pixora-text-gradient: linear-gradient(135deg, #2563EB 0%, #0891B2 100%);
+    --pixora-shadow: 0 4px 18px rgba(13, 23, 38, 0.06);
+  }
+
+  .dark[data-palette="ocean"] {
+    --pixora-bg: #0A101A;
+    --pixora-surface: #121B2B;
+    --pixora-bar: #0F1725;
+    --pixora-surface-elevated: rgba(10, 16, 26, 0.94);
+    --pixora-border: #1F2D45;
+    --pixora-text: #EEF3FA;
+    --pixora-muted: #8FA3BF;
+    --pixora-accent: #2563EB;
+    --pixora-accent-hover: #3B82F6;
+    --pixora-accent-soft: #38BDF8;
+    --pixora-accent-gradient: linear-gradient(135deg, #3B82F6 0%, #06B6D4 100%);
+    --pixora-text-gradient: linear-gradient(135deg, #60A5FA 0%, #22D3EE 100%);
+    --pixora-shadow: 0 1px 0 rgba(255, 255, 255, 0.03);
   }
 
   html {
@@ -36,10 +162,11 @@
     color: var(--pixora-text);
     min-height: 100dvh;
     overflow-x: hidden;
+    transition: background-color 0.2s ease, color 0.2s ease;
   }
 
   .dark body {
-    letter-spacing: 0.006em;
+    letter-spacing: 0.005em;
   }
 }
 
@@ -47,42 +174,63 @@
   font-family: var(--font-display);
 }
 
+/* Dynamic Primary Action Accent (Solid for Pine, Gradient for Rose/Gold/Ocean) */
 .pixora-gradient {
-  background-image: linear-gradient(135deg, #FF4B91 0%, #8B5CF6 100%);
+  background-color: var(--pixora-accent);
+  background-image: var(--pixora-accent-gradient);
+}
+
+.pixora-gradient:hover {
+  background-color: var(--pixora-accent-hover);
+  filter: brightness(1.06);
 }
 
 .pixora-gradient-light {
-  background-image: linear-gradient(135deg, #E11D48 0%, #7C3AED 100%);
+  background-color: var(--pixora-accent);
+  background-image: var(--pixora-accent-gradient);
 }
 
 .pixora-text-gradient {
-  background-image: linear-gradient(135deg, #E11D48 0%, #7C3AED 100%);
+  color: var(--pixora-text);
+  background-image: var(--pixora-text-gradient);
+}
+
+:root[data-palette="rose"] .pixora-text-gradient,
+:root[data-palette="gold"] .pixora-text-gradient,
+:root[data-palette="ocean"] .pixora-text-gradient {
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
 }
 
-.dark .pixora-text-gradient {
-  background-image: linear-gradient(135deg, #FF4B91 0%, #8B5CF6 100%);
-}
-
 .pixora-vip-gradient {
-  background-image: linear-gradient(90deg, #F59E0B, #FDE047);
+  background-image: linear-gradient(120deg, #C79A3B 0%, #E5C15D 55%, #C79A3B 100%);
 }
 
 .pixora-card {
   background-color: var(--pixora-surface);
   border: 1px solid var(--pixora-border);
   box-shadow: var(--pixora-shadow);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
 }
 
 .pixora-glass-bar {
   background-color: var(--pixora-surface-elevated);
   border-color: var(--pixora-border);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+/* Apply gradient fill automatically to solid primary buttons when a gradient palette is active */
+:root[data-palette="rose"] .bg-p-accent,
+:root[data-palette="gold"] .bg-p-accent,
+:root[data-palette="ocean"] .bg-p-accent {
+  background-image: var(--pixora-accent-gradient);
+}
+
+:root[data-palette="rose"] .bg-p-accent:hover,
+:root[data-palette="gold"] .bg-p-accent:hover,
+:root[data-palette="ocean"] .bg-p-accent:hover {
+  filter: brightness(1.06);
 }
 
 .no-scrollbar::-webkit-scrollbar {
@@ -104,7 +252,12 @@
 }
 
 .pixora-skeleton {
-  background: linear-gradient(90deg, rgba(148, 163, 184, 0.1) 25%, rgba(148, 163, 184, 0.22) 50%, rgba(148, 163, 184, 0.1) 75%);
+  background: linear-gradient(
+    90deg,
+    rgba(148, 163, 159, 0.08) 25%,
+    rgba(148, 163, 159, 0.18) 50%,
+    rgba(148, 163, 159, 0.08) 75%
+  );
   background-size: 200% 100%;
   animation: pixora-shimmer 1.5s ease-in-out infinite;
 }
@@ -112,7 +265,7 @@
 @keyframes pixora-fade-up {
   from {
     opacity: 0;
-    transform: translate3d(0, 12px, 0);
+    transform: translate3d(0, 10px, 0);
   }
   to {
     opacity: 1;
@@ -121,13 +274,13 @@
 }
 
 .pixora-enter {
-  animation: pixora-fade-up 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: pixora-fade-up 0.24s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 @keyframes pixora-toast-in {
   from {
     opacity: 0;
-    transform: translate3d(0, 16px, 0) scale(0.96);
+    transform: translate3d(0, 14px, 0) scale(0.97);
   }
   to {
     opacity: 1;
@@ -136,7 +289,7 @@
 }
 
 .pixora-toast {
-  animation: pixora-toast-in 0.24s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: pixora-toast-in 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -1,46 +1,40 @@
 import React, { useState } from 'react';
 import {
   Bell,
-  Camera,
-  ChevronLeft,
-  ChevronRight,
-  Crown,
-  HeartHandshake,
-  Home,
-  Languages,
-  LogOut,
+  ChevronDown,
+  Compass,
+  HelpCircle,
   Moon,
   Package,
-  Palette,
-  PenTool,
-  RefreshCw,
-  Search,
-  Star,
+  Share2,
+  ShoppingBag,
   Store,
   Sun,
   User,
+  Wand2,
 } from 'lucide-react';
 import { useT } from '../i18n/translations';
 import { ApiMode } from '../services/api';
-import { AppView, AuthSession, Language, ThemeMode } from '../types/pixora';
-import { PWAInstallButton } from './PWAInstallButton';
+import { AppView, AuthSession, ColorPalette, Language, ThemeMode } from '../types/pixora';
+import { PalettePicker } from './PalettePicker';
 
 interface AppShellProps {
   session: AuthSession;
   activeView: AppView;
   onNavigate: (view: AppView) => void;
-  searchQuery: string;
-  onSearchChange: (q: string) => void;
-  onOpenPhotoSearch: () => void;
   unreadCount: number;
   onOpenNotifications: () => void;
+  bagCount: number;
+  onOpenBag: () => void;
   theme: ThemeMode;
   onToggleTheme: () => void;
+  palette: ColorPalette;
+  onSelectPalette: (palette: ColorPalette) => void;
   lang: Language;
-  onToggleLang: () => void;
-  onSignOut: () => void;
+  onSetLang: (lang: Language) => void;
   apiMode: ApiMode;
   onRetryLive: () => void;
+  onShareApp: () => void;
   children: React.ReactNode;
 }
 
@@ -48,242 +42,310 @@ export const AppShell: React.FC<AppShellProps> = ({
   session,
   activeView,
   onNavigate,
-  searchQuery,
-  onSearchChange,
-  onOpenPhotoSearch,
   unreadCount,
   onOpenNotifications,
+  bagCount,
+  onOpenBag,
   theme,
   onToggleTheme,
+  palette,
+  onSelectPalette,
   lang,
-  onToggleLang,
-  onSignOut,
+  onSetLang,
   apiMode,
   onRetryLive,
+  onShareApp,
   children,
 }) => {
   const t = useT(lang);
-  const [collapsed, setCollapsed] = useState(false);
+  const [langMenuOpen, setLangMenuOpen] = useState(false);
 
-  const navItems: Array<{ id: AppView; label: string; icon: React.ComponentType<{ className?: string }> }> = [
-    { id: 'home', label: t.navHome, icon: Home },
-    { id: 'shops', label: t.navShops, icon: Store },
-    { id: 'wall-matcher', label: t.navWallMatcher, icon: Palette },
-    { id: 'studio', label: t.navStudio, icon: PenTool },
-    { id: 'wedding', label: t.navWedding, icon: HeartHandshake },
-    { id: 'reviews', label: t.navReviews, icon: Star },
-    { id: 'vip', label: t.navVip, icon: Crown },
-    { id: 'orders', label: t.navOrders, icon: Package },
-    { id: 'profile', label: t.navProfile, icon: User },
+  const isToolsGroup =
+    activeView === 'studio' || activeView === 'wall-matcher' || activeView === 'reviews';
+
+  const primaryTabs: Array<{ id: AppView; label: string; active: boolean }> = [
+    { id: 'home', label: t.navHome, active: activeView === 'home' },
+    { id: 'shops', label: t.navShops, active: activeView === 'shops' },
+    { id: 'studio', label: t.navStudio, active: isToolsGroup },
+    { id: 'wedding', label: t.navWedding, active: activeView === 'wedding' },
+    { id: 'vip', label: t.navVip, active: activeView === 'vip' },
   ];
 
-  const mobileTabs: Array<{ id: AppView; label: string; icon: React.ComponentType<{ className?: string }> }> = [
-    { id: 'home', label: t.navHome, icon: Home },
-    { id: 'shops', label: t.navShops, icon: Store },
-    { id: 'studio', label: t.navStudio, icon: PenTool },
-    { id: 'orders', label: t.navOrders, icon: Package },
-    { id: 'profile', label: t.navProfile, icon: User },
+  const mobileTabs: Array<{
+    id: AppView;
+    label: string;
+    active: boolean;
+    icon: React.ComponentType<{ className?: string }>;
+  }> = [
+    { id: 'home', label: t.navHome, active: activeView === 'home', icon: Compass },
+    { id: 'shops', label: t.navShops, active: activeView === 'shops', icon: Store },
+    { id: 'studio', label: t.navStudio, active: isToolsGroup, icon: Wand2 },
+    { id: 'orders', label: t.navOrders, active: activeView === 'orders', icon: Package },
+    { id: 'profile', label: t.navProfile, active: activeView === 'profile', icon: User },
   ];
-
-  const handleSearchFocus = () => {
-    if (activeView !== 'home') {
-      onNavigate('home');
-    }
-  };
 
   return (
-    <div className="flex min-h-dvh bg-[#F6F7FB] text-[#0F172A] dark:bg-[#0B0D14] dark:text-[#F4F6FA]">
-      {/* Desktop Collapsible Sidebar */}
-      <aside
-        className={`hidden lg:flex flex-col sticky top-0 h-dvh shrink-0 border-r border-slate-200/80 dark:border-white/8 bg-white/80 dark:bg-[#0E111A]/95 backdrop-blur-xl transition-[width] duration-200 ${
-          collapsed ? 'w-[76px]' : 'w-[244px]'
-        }`}
-      >
-        <div className="flex h-16 items-center justify-between px-4 border-b border-slate-200/80 dark:border-white/8">
+    <div className="flex min-h-dvh flex-col bg-p-bg text-p-text dark:bg-p-bg dark:text-p-text">
+      {/* Two-Tier Sticky Navigation */}
+      <header className="sticky top-0 z-30 pixora-glass-bar border-b border-p-border">
+        {/* Tier 1: Primary Bar */}
+        <div className="mx-auto flex h-14 sm:h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
           <button
             type="button"
             onClick={() => onNavigate('home')}
-            className="font-display text-2xl font-bold tracking-tight whitespace-nowrap shrink-0 overflow-hidden"
-          >
-            <span className="pixora-text-gradient">{collapsed ? 'P' : t.brand}</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setCollapsed((c) => !c)}
-            className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-white/10 shrink-0"
-            aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-          >
-            {collapsed ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
-          </button>
-        </div>
-
-        <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-1">
-          {navItems.map((item) => {
-            const Icon = item.icon;
-            const active = activeView === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => onNavigate(item.id)}
-                title={collapsed ? item.label : undefined}
-                className={`flex w-full h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium transition-all whitespace-nowrap shrink-0 ${
-                  active
-                    ? 'pixora-gradient text-white shadow-md shadow-[#8B5CF6]/20'
-                    : 'text-slate-600 dark:text-[#9AA3B2] hover:bg-slate-100 dark:hover:bg-white/5 hover:text-slate-900 dark:hover:text-white'
-                }`}
-              >
-                <Icon className="h-[18px] w-[18px] shrink-0" />
-                {!collapsed && <span className="truncate">{item.label}</span>}
-              </button>
-            );
-          })}
-        </nav>
-
-        <div className="border-t border-slate-200/80 dark:border-white/8 p-3 space-y-2">
-          {!collapsed && <PWAInstallButton className="w-full" />}
-          <button
-            type="button"
-            onClick={onSignOut}
-            className="flex w-full h-10 items-center justify-center gap-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-[#9AA3B2] hover:bg-rose-500/10 hover:text-rose-600 dark:hover:text-rose-400 transition-colors whitespace-nowrap"
-          >
-            <LogOut className="h-4 w-4 shrink-0" />
-            {!collapsed && <span>{t.signOut}</span>}
-          </button>
-        </div>
-      </aside>
-
-      {/* Main Content Area */}
-      <div className="flex min-w-0 flex-1 flex-col">
-        {/* Sticky Top Bar (compact 52px mobile / 64px desktop) */}
-        <header className="sticky top-0 z-30 flex h-[54px] lg:h-16 items-center gap-3 border-b border-slate-200/80 dark:border-white/8 pixora-glass-bar px-3 sm:px-6">
-          <button
-            type="button"
-            onClick={() => onNavigate('home')}
-            className="font-display text-xl font-bold pixora-text-gradient whitespace-nowrap shrink-0 lg:hidden"
+            className="font-display text-2xl font-bold tracking-tight text-p-text whitespace-nowrap shrink-0"
           >
             {t.brand}
           </button>
 
-          {/* Search + Photo Search trigger */}
-          <div className="relative flex min-w-0 flex-1 items-center max-w-xl">
-            <Search className="pointer-events-none absolute left-3 h-4 w-4 text-slate-400" />
-            <input
-              type="search"
-              value={searchQuery}
-              onFocus={handleSearchFocus}
-              onChange={(e) => {
-                onSearchChange(e.target.value);
-                if (activeView !== 'home') onNavigate('home');
-              }}
-              placeholder={t.searchPlaceholder}
-              className="h-9 lg:h-10 w-full rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#141824] pl-9 pr-10 text-xs sm:text-sm outline-none transition-colors focus:border-[#E11D48] dark:focus:border-[#FF4B91] placeholder:text-slate-400"
-            />
-            <button
-              type="button"
-              onClick={onOpenPhotoSearch}
-              className="absolute right-1 flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-[#E11D48] dark:hover:bg-white/10 dark:hover:text-[#FF4B91]"
-              title={t.photoSearch}
-              aria-label={t.photoSearch}
-            >
-              <Camera className="h-4 w-4" />
-            </button>
-          </div>
+          <nav
+            className="hidden md:flex items-center gap-8 h-full"
+            aria-label="Primary navigation"
+          >
+            {primaryTabs.map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => onNavigate(tab.id)}
+                className={`relative flex h-full items-center text-sm font-medium transition-colors whitespace-nowrap shrink-0 ${
+                  tab.active
+                    ? 'text-p-text'
+                    : 'text-p-muted hover:text-p-text'
+                }`}
+              >
+                <span>{tab.label}</span>
+                {tab.active && (
+                  <span
+                    className="absolute bottom-0 left-0 right-0 h-[2px] rounded-full bg-p-accent"
+                    aria-hidden="true"
+                  />
+                )}
+              </button>
+            ))}
+          </nav>
 
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 ml-auto">
-            {apiMode === 'live' ? (
-              <span className="hidden md:inline-flex h-8 items-center rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300 whitespace-nowrap shrink-0">
-                {t.liveMode}
-              </span>
-            ) : apiMode === 'local' ? (
+          <button
+            type="button"
+            onClick={() => onNavigate('profile')}
+            className="inline-flex h-9 items-center gap-2 rounded-full bg-p-accent hover:bg-p-accent-hover px-4 text-xs sm:text-sm font-medium text-white transition-colors whitespace-nowrap shrink-0"
+          >
+            <User className="h-3.5 w-3.5 shrink-0" />
+            <span>{session.role === 'admin' ? t.navAdmin : t.navProfile}</span>
+          </button>
+        </div>
+
+        {/* Tier 2: Slim Secondary Utility Bar */}
+        <div className="border-t border-p-border bg-p-bar/65 dark:bg-p-surface/75">
+          <div className="mx-auto flex h-9 sm:h-10 max-w-7xl items-center justify-between gap-3 px-4 sm:px-6 lg:px-8 text-xs">
+            {/* Left utility group */}
+            <div className="flex items-center gap-3 sm:gap-4 min-w-0">
+              {/* Language dropdown */}
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => setLangMenuOpen((v) => !v)}
+                  className="inline-flex items-center gap-1 text-p-muted hover:text-p-text font-medium whitespace-nowrap shrink-0"
+                  aria-label="Select language"
+                >
+                  <span>{lang === 'en' ? 'English' : 'தமிழ்'}</span>
+                  <ChevronDown className="h-3 w-3 opacity-75" />
+                </button>
+                {langMenuOpen && (
+                  <>
+                    <button
+                      type="button"
+                      className="fixed inset-0 z-40"
+                      aria-label="Close language menu"
+                      onClick={() => setLangMenuOpen(false)}
+                    />
+                    <div className="absolute left-0 top-full z-50 mt-2 w-28 overflow-hidden rounded-xl border border-p-border bg-white dark:bg-p-surface py-1 shadow-lg">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onSetLang('en');
+                          setLangMenuOpen(false);
+                        }}
+                        className={`block w-full px-3 py-1.5 text-left text-xs ${
+                          lang === 'en'
+                            ? 'font-semibold text-p-accent'
+                            : 'text-p-muted hover:bg-black/5 dark:hover:bg-white/5'
+                        }`}
+                      >
+                        English
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onSetLang('ta');
+                          setLangMenuOpen(false);
+                        }}
+                        className={`block w-full px-3 py-1.5 text-left text-xs ${
+                          lang === 'ta'
+                            ? 'font-semibold text-p-accent'
+                            : 'text-p-muted hover:bg-black/5 dark:hover:bg-white/5'
+                        }`}
+                      >
+                        தமிழ்
+                      </button>
+                    </div>
+                  </>
+                )}
+              </div>
+
+              <span className="h-3 w-[1px] bg-p-border shrink-0" aria-hidden="true" />
+
+              {/* Light / Dark theme toggle */}
               <button
                 type="button"
-                onClick={onRetryLive}
-                title={t.retryConnection}
-                className="hidden md:inline-flex h-8 items-center gap-1.5 rounded-lg border border-amber-500/35 bg-amber-500/10 px-2.5 text-[11px] font-semibold text-amber-700 dark:text-amber-300 hover:bg-amber-500/20 whitespace-nowrap shrink-0"
+                onClick={onToggleTheme}
+                className="inline-flex items-center gap-1.5 text-p-muted hover:text-p-text font-medium whitespace-nowrap shrink-0"
+                aria-label="Toggle color theme"
               >
-                <span>{t.localDemoMode}</span>
-                <RefreshCw className="h-3 w-3" />
+                {theme === 'dark' ? (
+                  <>
+                    <Sun className="h-3.5 w-3.5" />
+                    <span className="hidden xs:inline sm:inline">Light</span>
+                  </>
+                ) : (
+                  <>
+                    <Moon className="h-3.5 w-3.5" />
+                    <span className="hidden xs:inline sm:inline">Dark</span>
+                  </>
+                )}
               </button>
-            ) : null}
 
-            <button
-              type="button"
-              onClick={onOpenNotifications}
-              className="relative flex h-9 w-9 lg:h-10 lg:w-10 items-center justify-center rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-white/5 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/10"
-              aria-label={t.notificationsTitle}
-            >
-              <Bell className="h-4 w-4" />
-              {unreadCount > 0 && (
-                <span className="absolute -right-1 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full pixora-gradient px-1 text-[10px] font-bold text-white tabular-nums">
-                  {unreadCount > 9 ? '9+' : unreadCount}
+              <span className="h-3 w-[1px] bg-p-border shrink-0" aria-hidden="true" />
+
+              {/* Color Palette switcher */}
+              <PalettePicker
+                palette={palette}
+                onSelectPalette={onSelectPalette}
+                lang={lang}
+                compact
+              />
+
+              <span className="hidden sm:block h-3 w-[1px] bg-p-border shrink-0" aria-hidden="true" />
+
+              {/* Live Backend / Demo Mode pill */}
+              {apiMode === 'live' ? (
+                <span className="hidden sm:inline-flex items-center rounded-full border border-p-accent/40 bg-p-accent/10 px-2.5 py-0.5 text-[11px] font-medium text-p-accent dark:text-p-accent-soft whitespace-nowrap shrink-0">
+                  {t.liveMode}
                 </span>
+              ) : (
+                <button
+                  type="button"
+                  onClick={onRetryLive}
+                  title="Tap to retry live backend connection"
+                  className="hidden sm:inline-flex items-center rounded-full border border-p-accent/35 bg-p-accent/10 px-2.5 py-0.5 text-[11px] font-medium text-p-accent dark:text-p-accent-soft hover:bg-p-accent/20 whitespace-nowrap shrink-0 transition-colors"
+                >
+                  {apiMode === 'checking' ? 'Connecting…' : t.localDemoMode}
+                </button>
               )}
-            </button>
+            </div>
 
-            <button
-              type="button"
-              onClick={onToggleLang}
-              className="inline-flex h-9 lg:h-10 items-center gap-1 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-white/5 px-2.5 sm:px-3 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/10 whitespace-nowrap shrink-0"
-              aria-label="Switch language"
-            >
-              <Languages className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">{lang === 'en' ? 'தமிழ்' : 'EN'}</span>
-              <span className="sm:hidden">{lang === 'en' ? 'த' : 'EN'}</span>
-            </button>
+            {/* Right utility group */}
+            <div className="flex items-center gap-3 sm:gap-5 shrink-0">
+              <button
+                type="button"
+                onClick={() => onNavigate('profile')}
+                className="hidden sm:inline-flex items-center gap-1 text-p-muted hover:text-p-text font-medium whitespace-nowrap shrink-0"
+              >
+                <HelpCircle className="h-3.5 w-3.5" />
+                <span>{t.help}</span>
+              </button>
 
-            <button
-              type="button"
-              onClick={onToggleTheme}
-              className="flex h-9 w-9 lg:h-10 lg:w-10 items-center justify-center rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-white/5 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/10"
-              aria-label="Toggle theme"
-            >
-              {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-            </button>
+              <button
+                type="button"
+                onClick={onShareApp}
+                aria-label={t.share}
+                className="inline-flex items-center gap-1 text-p-muted hover:text-p-text font-medium whitespace-nowrap shrink-0"
+              >
+                <Share2 className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">{t.share}</span>
+              </button>
 
-            <button
-              type="button"
-              onClick={() => onNavigate('profile')}
-              className={`inline-flex h-9 lg:h-10 items-center gap-2 rounded-xl px-2.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
-                session.isVip
-                  ? 'pixora-vip-gradient text-slate-950 shadow-sm'
-                  : 'border border-slate-200 dark:border-white/10 bg-white dark:bg-white/5 text-slate-800 dark:text-slate-100'
-              }`}
-              aria-label={t.navProfile}
-            >
-              {session.isVip ? <Crown className="h-3.5 w-3.5 shrink-0" /> : <User className="h-3.5 w-3.5 shrink-0" />}
-              <span className="hidden md:inline tabular-nums">
-                {session.isVip ? 'VIP' : `••${session.mobile.slice(-4)}`}
-              </span>
-            </button>
+              <button
+                type="button"
+                onClick={onOpenNotifications}
+                className="relative inline-flex items-center gap-1 text-p-muted hover:text-p-text font-medium whitespace-nowrap shrink-0"
+                aria-label={t.notificationsTitle}
+              >
+                <Bell className="h-3.5 w-3.5" />
+                {unreadCount > 0 && (
+                  <span className="inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-p-accent px-1 text-[10px] font-semibold text-white tabular-nums">
+                    {unreadCount > 9 ? '9+' : unreadCount}
+                  </span>
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={onOpenBag}
+                className="inline-flex items-center gap-1.5 text-p-text hover:text-p-accent dark:hover:text-p-accent-soft font-medium whitespace-nowrap shrink-0"
+              >
+                <ShoppingBag className="h-3.5 w-3.5" />
+                <span className="tabular-nums">Bag ({bagCount})</span>
+              </button>
+            </div>
           </div>
-        </header>
+        </div>
+      </header>
 
-        {/* Scrollable Workspace Content */}
-        <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-5 pb-24 sm:px-6 sm:py-7 lg:pb-10">
-          {children}
-        </main>
-      </div>
+      {/* Main Content Canvas */}
+      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-7 pb-24 sm:px-6 sm:py-9 lg:px-8 lg:pb-14">
+        {/* Clean inline sub-navigation when inside Tools group */}
+        {isToolsGroup && (
+          <div className="mb-7 flex flex-wrap items-center gap-6 border-b border-p-border pb-3 text-sm">
+            {[
+              { id: 'studio' as AppView, label: 'AI Pencil Art & Collage' },
+              { id: 'wall-matcher' as AppView, label: 'AI Wall Frame Matcher' },
+              { id: 'reviews' as AppView, label: 'Studio Reviews' },
+            ].map((sub) => {
+              const active = activeView === sub.id;
+              return (
+                <button
+                  key={sub.id}
+                  type="button"
+                  onClick={() => onNavigate(sub.id)}
+                  className={`relative pb-3 -mb-[13px] font-medium transition-colors whitespace-nowrap shrink-0 ${
+                    active
+                      ? 'text-p-text'
+                      : 'text-p-muted hover:text-p-text'
+                  }`}
+                >
+                  {sub.label}
+                  {active && (
+                    <span className="absolute bottom-0 left-0 right-0 h-[2px] bg-p-accent" />
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        )}
 
-      {/* Mobile Floating Bottom Tab Bar (60px height; combined with 54px top bar = 114px <= 15% of 844px) */}
+        {children}
+      </main>
+
+      {/* Mobile Bottom Tab Bar */}
       <nav
-        className="fixed bottom-0 left-0 right-0 z-40 grid grid-cols-5 items-center border-t border-slate-200/80 dark:border-white/10 pixora-glass-bar h-[60px] pb-safe lg:hidden"
-        aria-label="Primary mobile navigation"
+        className="fixed bottom-0 left-0 right-0 z-40 grid grid-cols-5 items-center border-t border-p-border pixora-glass-bar h-[58px] pb-safe md:hidden"
+        aria-label="Mobile navigation"
       >
         {mobileTabs.map((tab) => {
           const Icon = tab.icon;
-          const active = activeView === tab.id;
           return (
             <button
               key={tab.id}
               type="button"
               onClick={() => onNavigate(tab.id)}
               className={`flex h-full min-h-[44px] flex-col items-center justify-center gap-1 transition-colors ${
-                active ? 'text-[#E11D48] dark:text-[#FF4B91]' : 'text-slate-500 dark:text-[#9AA3B2]'
+                tab.active
+                  ? 'text-p-accent dark:text-p-accent-soft'
+                  : 'text-p-muted'
               }`}
             >
-              <Icon className="h-5 w-5" />
-              <span className="text-[10px] font-semibold tracking-tight whitespace-nowrap truncate max-w-[68px]">
+              <Icon className="h-4 w-4" />
+              <span className="text-[10px] font-medium tracking-tight whitespace-nowrap truncate max-w-[68px]">
                 {tab.label}
               </span>
             </button>

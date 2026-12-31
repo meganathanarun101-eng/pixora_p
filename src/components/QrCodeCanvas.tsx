@@ -20,7 +20,7 @@ export const QrCodeCanvas: React.FC<QrCodeCanvasProps> = ({ value, size = 196, c
         margin: 2,
         errorCorrectionLevel: 'M',
         color: {
-          dark: '#0B0D14',
+          dark: '#0F1312',
           light: '#FFFFFF',
         },
       },

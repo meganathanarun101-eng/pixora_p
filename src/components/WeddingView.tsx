@@ -62,12 +62,12 @@ export const WeddingView: React.FC<WeddingViewProps> = ({
     <div className="space-y-7 pixora-enter">
       <div>
         <h1 className="font-display text-2xl font-bold sm:text-3xl">{t.weddingTitle}</h1>
-        <p className="mt-1 text-sm text-slate-600 dark:text-[#9AA3B2]">{t.weddingSubtitle}</p>
+        <p className="mt-1 text-sm text-p-muted">{t.weddingSubtitle}</p>
       </div>
 
       {/* Confirmation Banner Card */}
       {confirmed && (
-        <div className="pixora-card rounded-3xl border-emerald-500/40 p-6">
+        <div className="pixora-card rounded-2xl border-emerald-500/40 p-6">
           <div className="flex items-start gap-4">
             <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-emerald-500/15 text-emerald-500">
               <CheckCircle2 className="h-6 w-6" />
@@ -79,7 +79,7 @@ export const WeddingView: React.FC<WeddingViewProps> = ({
               <h2 className="mt-1 font-display text-xl font-bold">
                 {confirmed.id} — {confirmed.coupleName}
               </h2>
-              <p className="mt-1 text-sm text-slate-600 dark:text-[#9AA3B2]">
+              <p className="mt-1 text-sm text-p-muted">
                 {confirmed.packageName} ({formatInr(confirmed.price)}) on{' '}
                 <strong className="tabular-nums">{confirmed.weddingDate}</strong> at {confirmed.venue}.
                 Confirmation sent to +91 {confirmed.mobile}.
@@ -99,16 +99,16 @@ export const WeddingView: React.FC<WeddingViewProps> = ({
               key={pkg.id}
               type="button"
               onClick={() => setSelectedPkgId(pkg.id)}
-              className={`pixora-card flex flex-col rounded-3xl p-6 text-left transition-all ${
+              className={`pixora-card flex flex-col rounded-2xl p-6 text-left transition-all ${
                 active
-                  ? 'ring-2 ring-[#FF4B91] -translate-y-0.5'
+                  ? 'ring-2 ring-p-accent -translate-y-0.5'
                   : 'hover:-translate-y-0.5'
               }`}
             >
               <div className="flex items-center justify-between gap-2">
-                <Camera className={`h-5 w-5 ${active ? 'text-[#E11D48] dark:text-[#FF4B91]' : 'text-slate-400'}`} />
+                <Camera className={`h-5 w-5 ${active ? 'text-p-accent dark:text-p-accent-soft' : 'text-slate-400'}`} />
                 {pkg.recommended && (
-                  <span className="text-[11px] font-semibold text-[#E11D48] dark:text-[#FF4B91]">
+                  <span className="text-[11px] font-semibold text-p-accent dark:text-p-accent-soft">
                     Most Popular
                   </span>
                 )}
@@ -117,7 +117,7 @@ export const WeddingView: React.FC<WeddingViewProps> = ({
               <p className="mt-2 font-display text-3xl font-bold tabular-nums pixora-text-gradient">
                 {formatInr(pkg.price)}
               </p>
-              <ul className="mt-5 space-y-2.5 text-xs text-slate-600 dark:text-[#9AA3B2]">
+              <ul className="mt-5 space-y-2.5 text-xs text-p-muted">
                 {features.map((feat) => (
                   <li key={feat} className="flex items-start gap-2">
                     <Check className="mt-0.5 h-3.5 w-3.5 text-emerald-500 shrink-0" />
@@ -125,8 +125,8 @@ export const WeddingView: React.FC<WeddingViewProps> = ({
                   </li>
                 ))}
               </ul>
-              <div className="mt-6 pt-4 border-t border-slate-200 dark:border-white/10 w-full">
-                <span className={`text-xs font-semibold ${active ? 'text-[#E11D48] dark:text-[#FF4B91]' : 'text-slate-500'}`}>
+              <div className="mt-6 pt-4 border-t border-p-border w-full">
+                <span className={`text-xs font-semibold ${active ? 'text-p-accent dark:text-p-accent-soft' : 'text-p-muted'}`}>
                   {active ? 'Selected package' : 'Tap to select'}
                 </span>
               </div>
@@ -136,17 +136,17 @@ export const WeddingView: React.FC<WeddingViewProps> = ({
       </section>
 
       {/* Multi-section Booking Form */}
-      <form onSubmit={handleSubmit} className="pixora-card rounded-3xl p-6 sm:p-8 space-y-5">
-        <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-center border-b border-slate-200 dark:border-white/10 pb-4">
+      <form onSubmit={handleSubmit} className="pixora-card rounded-2xl p-6 sm:p-8 space-y-5">
+        <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-center border-b border-p-border pb-4">
           <h2 className="font-display text-xl font-semibold">Event Details</h2>
-          <p className="text-sm font-semibold text-[#E11D48] dark:text-[#FF4B91] tabular-nums">
+          <p className="text-sm font-semibold text-p-accent dark:text-p-accent-soft tabular-nums">
             {selectedPkg.fallbackName} · {formatInr(selectedPkg.price)}
           </p>
         </div>
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
-            <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300">
+            <label className="block text-xs font-semibold text-p-muted dark:text-slate-300">
               Couple Name
             </label>
             <input
@@ -155,12 +155,12 @@ export const WeddingView: React.FC<WeddingViewProps> = ({
               placeholder="e.g., Arjun & Priya"
               value={coupleName}
               onChange={(e) => setCoupleName(e.target.value)}
-              className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0E111A] px-3.5 text-sm outline-none focus:border-[#E11D48] dark:focus:border-[#FF4B91]"
+              className="mt-1.5 h-11 w-full rounded-xl border border-p-border bg-white dark:bg-p-bg px-3.5 text-sm outline-none focus:border-p-accent"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300">
+            <label className="block text-xs font-semibold text-p-muted dark:text-slate-300">
               Wedding Date
             </label>
             <input
@@ -168,12 +168,12 @@ export const WeddingView: React.FC<WeddingViewProps> = ({
               required
               value={weddingDate}
               onChange={(e) => setWeddingDate(e.target.value)}
-              className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0E111A] px-3.5 text-sm outline-none focus:border-[#E11D48] dark:focus:border-[#FF4B91]"
+              className="mt-1.5 h-11 w-full rounded-xl border border-p-border bg-white dark:bg-p-bg px-3.5 text-sm outline-none focus:border-p-accent"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300">
+            <label className="block text-xs font-semibold text-p-muted dark:text-slate-300">
               Venue / City
             </label>
             <input
@@ -182,25 +182,25 @@ export const WeddingView: React.FC<WeddingViewProps> = ({
               placeholder="e.g., Sri Lakshmi Mahal, Salem"
               value={venue}
               onChange={(e) => setVenue(e.target.value)}
-              className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0E111A] px-3.5 text-sm outline-none focus:border-[#E11D48] dark:focus:border-[#FF4B91]"
+              className="mt-1.5 h-11 w-full rounded-xl border border-p-border bg-white dark:bg-p-bg px-3.5 text-sm outline-none focus:border-p-accent"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300">
+            <label className="block text-xs font-semibold text-p-muted dark:text-slate-300">
               Contact Mobile (+91)
             </label>
             <input
               type="tel"
               value={mobile}
               onChange={(e) => setMobile(e.target.value.replace(/\D/g, '').slice(0, 10))}
-              className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0E111A] px-3.5 text-sm tabular-nums outline-none focus:border-[#E11D48] dark:focus:border-[#FF4B91]"
+              className="mt-1.5 h-11 w-full rounded-xl border border-p-border bg-white dark:bg-p-bg px-3.5 text-sm tabular-nums outline-none focus:border-p-accent"
             />
           </div>
         </div>
 
         <div>
-          <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300">
+          <label className="block text-xs font-semibold text-p-muted dark:text-slate-300">
             Special Notes (rituals, drone restrictions, pre-wedding locations)
           </label>
           <textarea
@@ -208,7 +208,7 @@ export const WeddingView: React.FC<WeddingViewProps> = ({
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
             placeholder="Share muhurtham timing, reception venue, or preferred frame sizes..."
-            className="mt-1.5 w-full rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0E111A] p-3.5 text-sm outline-none focus:border-[#E11D48] dark:focus:border-[#FF4B91]"
+            className="mt-1.5 w-full rounded-xl border border-p-border bg-white dark:bg-p-bg p-3.5 text-sm outline-none focus:border-p-accent"
           />
         </div>
 
@@ -217,7 +217,7 @@ export const WeddingView: React.FC<WeddingViewProps> = ({
         <button
           type="submit"
           disabled={submitting}
-          className="inline-flex h-12 items-center justify-center gap-2 rounded-2xl pixora-gradient px-7 text-sm font-semibold text-white shadow-lg shadow-[#8B5CF6]/20 hover:opacity-95 disabled:opacity-60"
+          className="inline-flex h-12 items-center justify-center gap-2 rounded-2xl pixora-gradient px-7 text-sm font-semibold text-white shadow-lg shadow-black/15 hover:opacity-95 disabled:opacity-60"
         >
           <span>{submitting ? 'Confirming...' : t.confirmBooking}</span>
         </button>
@@ -231,12 +231,12 @@ export const WeddingView: React.FC<WeddingViewProps> = ({
             {bookings.map((b) => (
               <div key={b.id} className="pixora-card rounded-2xl p-4 space-y-1.5">
                 <div className="flex items-center justify-between text-xs">
-                  <span className="font-semibold text-[#E11D48] dark:text-[#FF4B91] tabular-nums">{b.id}</span>
+                  <span className="font-semibold text-p-accent dark:text-p-accent-soft tabular-nums">{b.id}</span>
                   <span className="font-bold tabular-nums">{formatInr(b.price)}</span>
                 </div>
                 <p className="font-display text-base font-semibold">{b.coupleName}</p>
-                <p className="text-xs text-slate-500 dark:text-[#9AA3B2]">{b.packageName}</p>
-                <div className="flex flex-wrap gap-3 pt-1 text-xs text-slate-600 dark:text-slate-300">
+                <p className="text-xs text-p-muted">{b.packageName}</p>
+                <div className="flex flex-wrap gap-3 pt-1 text-xs text-p-muted dark:text-slate-300">
                   <span className="inline-flex items-center gap-1 tabular-nums">
                     <Calendar className="h-3.5 w-3.5" /> {b.weddingDate}
                   </span>

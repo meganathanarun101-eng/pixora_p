@@ -202,7 +202,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
         // Polaroid Frame aesthetic
         const polaroidPad = Math.max(24, pad * 1.6);
         const bottomChin = 128;
-        ctx.fillStyle = borderColor === '#0B0D14' ? '#141824' : '#FFFFFF';
+        ctx.fillStyle = borderColor === '#0F1312' ? '#161B1A' : '#FFFFFF';
         ctx.fillRect(0, 0, W, H);
         const innerW = W - polaroidPad * 2;
         const innerH = H - polaroidPad - bottomChin;
@@ -220,7 +220,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
             drawCover(im, polaroidPad + c * (cw + subGap), polaroidPad + r * (ch + subGap), cw, ch);
           });
         }
-        ctx.fillStyle = borderColor === '#0B0D14' ? '#F4F6FA' : '#1E293B';
+        ctx.fillStyle = borderColor === '#0F1312' ? '#F2F1EC' : '#141918';
         ctx.font = '600 28px Georgia, serif';
         ctx.textAlign = 'center';
         ctx.fillText('Pixora Studio Memories', W / 2, H - 52);
@@ -264,7 +264,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
           <h1 className="font-display text-2xl font-bold sm:text-3xl">{t.studioTitle}</h1>
-          <p className="mt-1 text-sm text-slate-600 dark:text-[#9AA3B2]">{t.studioSubtitle}</p>
+          <p className="mt-1 text-sm text-p-muted">{t.studioSubtitle}</p>
         </div>
 
         {/* 2-Tab Segmented Switcher */}
@@ -274,8 +274,8 @@ export const StudioView: React.FC<StudioViewProps> = ({
             onClick={() => setTab('sketch')}
             className={`inline-flex h-10 items-center gap-2 rounded-xl px-4 text-xs font-semibold transition-all whitespace-nowrap shrink-0 ${
               tab === 'sketch'
-                ? 'bg-white dark:bg-[#1E2435] text-slate-900 dark:text-white shadow-sm'
-                : 'text-slate-600 dark:text-[#9AA3B2]'
+                ? 'pixora-gradient text-white shadow-md shadow-black/15'
+                : 'text-p-muted hover:text-p-text'
             }`}
           >
             <PenTool className="h-3.5 w-3.5" />
@@ -286,8 +286,8 @@ export const StudioView: React.FC<StudioViewProps> = ({
             onClick={() => setTab('collage')}
             className={`inline-flex h-10 items-center gap-2 rounded-xl px-4 text-xs font-semibold transition-all whitespace-nowrap shrink-0 ${
               tab === 'collage'
-                ? 'bg-white dark:bg-[#1E2435] text-slate-900 dark:text-white shadow-sm'
-                : 'text-slate-600 dark:text-[#9AA3B2]'
+                ? 'pixora-gradient text-white shadow-md shadow-black/15'
+                : 'text-p-muted hover:text-p-text'
             }`}
           >
             <LayoutGrid className="h-3.5 w-3.5" />
@@ -297,14 +297,14 @@ export const StudioView: React.FC<StudioViewProps> = ({
       </div>
 
       {tab === 'sketch' ? (
-        <div className="pixora-card rounded-3xl p-5 sm:p-6 space-y-6">
+        <div className="pixora-card rounded-2xl p-5 sm:p-6 space-y-6">
           {!sourceImgUrl ? (
-            <label className="flex min-h-[280px] cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-slate-300 dark:border-white/15 bg-slate-50/70 dark:bg-white/[0.02] p-8 text-center transition-colors hover:border-[#E11D48] dark:hover:border-[#FF4B91]">
+            <label className="flex min-h-[280px] cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-slate-300 dark:border-p-border bg-slate-50/70 dark:bg-white/[0.02] p-8 text-center transition-colors hover:border-p-accent">
               <div className="flex h-14 w-14 items-center justify-center rounded-2xl pixora-gradient text-white shadow-lg">
                 <PenTool className="h-6 w-6" />
               </div>
               <p className="mt-4 font-display text-xl font-semibold">Upload a Portrait or Photo</p>
-              <p className="mt-1 max-w-sm text-xs text-slate-500 dark:text-[#9AA3B2]">
+              <p className="mt-1 max-w-sm text-xs text-p-muted">
                 Renders a real-time client-side grayscale, dodge-blend graphite pencil sketch preview right in your browser.
               </p>
               <input
@@ -314,6 +314,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                 onChange={(e) => {
                   const f = e.target.files?.[0];
                   if (f) handleSketchUpload(f);
+                  e.target.value = '';
                 }}
               />
             </label>
@@ -321,24 +322,24 @@ export const StudioView: React.FC<StudioViewProps> = ({
             <>
               <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
                 <div className="space-y-2">
-                  <p className="text-xs font-semibold text-slate-500 dark:text-[#9AA3B2]">Original Photo</p>
-                  <div className="overflow-hidden rounded-2xl border border-slate-200 dark:border-white/10 bg-slate-100 dark:bg-[#0E111A]">
+                  <p className="text-xs font-semibold text-p-muted">Original Photo</p>
+                  <div className="overflow-hidden rounded-2xl border border-p-border bg-slate-100 dark:bg-p-bg">
                     <img src={sourceImgUrl} alt="Original uploaded portrait" className="w-full h-auto max-h-[420px] object-contain mx-auto" />
                   </div>
                 </div>
                 <div className="space-y-2">
-                  <p className="text-xs font-semibold text-[#E11D48] dark:text-[#FF4B91]">AI Pencil Art Preview</p>
-                  <div className="overflow-hidden rounded-2xl border border-slate-200 dark:border-white/10 bg-[#FAF8F4]">
+                  <p className="text-xs font-semibold text-p-accent dark:text-p-accent-soft">AI Pencil Art Preview</p>
+                  <div className="overflow-hidden rounded-2xl border border-p-border bg-[#FAF8F4]">
                     <canvas ref={sketchCanvasRef} className="w-full h-auto max-h-[420px] object-contain mx-auto block" />
                   </div>
                 </div>
               </div>
 
-              <div className="flex flex-col gap-5 border-t border-slate-200 dark:border-white/10 pt-5 lg:flex-row lg:items-center lg:justify-between">
+              <div className="flex flex-col gap-5 border-t border-p-border pt-5 lg:flex-row lg:items-center lg:justify-between">
                 <div className="flex-1 max-w-sm">
                   <div className="flex justify-between text-xs font-semibold">
                     <span>Pencil Sketch Intensity</span>
-                    <span className="tabular-nums text-[#E11D48] dark:text-[#FF4B91]">{intensity}%</span>
+                    <span className="tabular-nums text-p-accent dark:text-p-accent-soft">{intensity}%</span>
                   </div>
                   <input
                     type="range"
@@ -346,12 +347,12 @@ export const StudioView: React.FC<StudioViewProps> = ({
                     max={100}
                     value={intensity}
                     onChange={(e) => setIntensity(Number(e.target.value))}
-                    className="mt-2 w-full accent-[#E11D48] dark:accent-[#FF4B91]"
+                    className="mt-2 w-full accent-p-accent dark:accent-p-accent-soft"
                   />
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2.5">
-                  <label className="inline-flex h-11 cursor-pointer items-center gap-2 rounded-xl border border-slate-200 dark:border-white/10 px-4 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-white/5">
+                  <label className="inline-flex h-11 cursor-pointer items-center gap-2 rounded-xl border border-p-border px-4 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-white/5">
                     <Upload className="h-4 w-4" />
                     <span>New Photo</span>
                     <input
@@ -361,13 +362,14 @@ export const StudioView: React.FC<StudioViewProps> = ({
                       onChange={(e) => {
                         const f = e.target.files?.[0];
                         if (f) handleSketchUpload(f);
+                        e.target.value = '';
                       }}
                     />
                   </label>
                   <button
                     type="button"
                     onClick={handleDownloadSketch}
-                    className="inline-flex h-11 items-center gap-2 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-white/5 px-4 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-white/10"
+                    className="inline-flex h-11 items-center gap-2 rounded-xl border border-p-border bg-white dark:bg-white/5 px-4 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-white/10"
                   >
                     <Download className="h-4 w-4" />
                     <span>Download PNG</span>
@@ -388,10 +390,10 @@ export const StudioView: React.FC<StudioViewProps> = ({
       ) : (
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
           {/* Controls */}
-          <div className="pixora-card rounded-3xl p-5 lg:col-span-4 space-y-5">
+          <div className="pixora-card rounded-2xl p-5 lg:col-span-4 space-y-5">
             <div>
-              <label className="flex cursor-pointer items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-slate-300 dark:border-white/15 bg-slate-50 dark:bg-white/[0.02] py-5 text-sm font-semibold hover:border-[#E11D48] dark:hover:border-[#FF4B91]">
-                <Upload className="h-4 w-4 text-[#E11D48] dark:text-[#FF4B91]" />
+              <label className="flex cursor-pointer items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-slate-300 dark:border-p-border bg-slate-50 dark:bg-white/[0.02] py-5 text-sm font-semibold hover:border-p-accent">
+                <Upload className="h-4 w-4 text-p-accent dark:text-p-accent-soft" />
                 <span>Add Photos ({collagePhotos.length}/4)</span>
                 <input
                   type="file"
@@ -400,6 +402,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                   className="hidden"
                   onChange={(e) => {
                     if (e.target.files) handleCollageUpload(e.target.files);
+                    e.target.value = '';
                   }}
                 />
               </label>
@@ -407,7 +410,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
               {collagePhotos.length > 0 && (
                 <div className="mt-3 grid grid-cols-4 gap-2">
                   {collagePhotos.map((src, i) => (
-                    <div key={i} className="group relative aspect-square overflow-hidden rounded-xl border border-slate-200 dark:border-white/10">
+                    <div key={i} className="group relative aspect-square overflow-hidden rounded-xl border border-p-border">
                       <img src={src} alt={`Collage item ${i + 1}`} className="h-full w-full object-cover" />
                       <button
                         type="button"
@@ -424,7 +427,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
             </div>
 
             <div>
-              <p className="text-xs font-semibold text-slate-600 dark:text-slate-300">Layout Style</p>
+              <p className="text-xs font-semibold text-p-muted dark:text-slate-300">Layout Style</p>
               <div className="mt-2 grid grid-cols-3 gap-2">
                 {[
                   { id: 'side-by-side' as const, label: 'Side-by-Side' },
@@ -438,7 +441,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                     className={`h-10 rounded-xl text-[11px] font-semibold transition-all whitespace-nowrap ${
                       layout === opt.id
                         ? 'pixora-gradient text-white'
-                        : 'border border-slate-200 dark:border-white/10 text-slate-600 dark:text-slate-300'
+                        : 'border border-p-border text-p-muted dark:text-slate-300'
                     }`}
                   >
                     {opt.label}
@@ -448,15 +451,15 @@ export const StudioView: React.FC<StudioViewProps> = ({
             </div>
 
             <div>
-              <p className="text-xs font-semibold text-slate-600 dark:text-slate-300">Border Color</p>
+              <p className="text-xs font-semibold text-p-muted dark:text-slate-300">Border Color</p>
               <div className="mt-2 flex items-center gap-2.5">
-                {['#FFFFFF', '#0B0D14', '#F5EFE6', '#FCE7F3', '#EDE9FE'].map((hex) => (
+                {['#FFFFFF', '#0F1312', '#F5EFE6', '#DCE7E3', '#E9E2D4'].map((hex) => (
                   <button
                     key={hex}
                     type="button"
                     onClick={() => setBorderColor(hex)}
                     className={`h-8 w-8 rounded-full border-2 transition-transform ${
-                      borderColor === hex ? 'scale-110 border-[#FF4B91]' : 'border-slate-300 dark:border-white/20'
+                      borderColor === hex ? 'scale-110 border-p-accent' : 'border-slate-300 dark:border-white/20'
                     }`}
                     style={{ backgroundColor: hex }}
                     aria-label={`Set border color ${hex}`}
@@ -476,7 +479,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                 max={40}
                 value={spacing}
                 onChange={(e) => setSpacing(Number(e.target.value))}
-                className="mt-2 w-full accent-[#E11D48] dark:accent-[#FF4B91]"
+                className="mt-2 w-full accent-p-accent dark:accent-p-accent-soft"
               />
             </div>
 
@@ -492,19 +495,19 @@ export const StudioView: React.FC<StudioViewProps> = ({
           </div>
 
           {/* Live Collage Preview */}
-          <div className="pixora-card flex items-center justify-center rounded-3xl p-5 lg:col-span-8 min-h-[340px]">
+          <div className="pixora-card flex items-center justify-center rounded-2xl p-5 lg:col-span-8 min-h-[340px]">
             {collagePhotos.length === 0 ? (
               <div className="text-center">
                 <LayoutGrid className="mx-auto h-10 w-10 text-slate-400" />
                 <p className="mt-3 text-sm font-semibold">Upload 2 to 4 photos to preview your collage</p>
-                <p className="mt-1 text-xs text-slate-500 dark:text-[#9AA3B2]">
+                <p className="mt-1 text-xs text-p-muted">
                   Customize border colors, spacing, and download in crisp high resolution.
                 </p>
               </div>
             ) : (
               <canvas
                 ref={collageCanvasRef}
-                className="max-h-[520px] w-auto max-w-full rounded-2xl shadow-xl border border-slate-200 dark:border-white/10"
+                className="max-h-[520px] w-auto max-w-full rounded-2xl shadow-sm border border-p-border"
               />
             )}
           </div>

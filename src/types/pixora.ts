@@ -1,6 +1,7 @@
 export type UserRole = 'user' | 'admin';
 export type ThemeMode = 'dark' | 'light';
 export type Language = 'en' | 'ta';
+export type ColorPalette = 'pine' | 'rose' | 'gold' | 'ocean';
 
 export type OrderStatus =
   | 'Pending'
@@ -49,6 +50,17 @@ export interface AuthSession {
   adminSubExpiry?: string | null;
   adminSubPlan?: 'monthly' | 'yearly' | null;
   name?: string;
+  adminId?: string;
+}
+
+export interface SiteSettings {
+  supportPhone: string;
+  supportEmail: string;
+}
+
+export interface AdminCredentials {
+  adminId: string;
+  password: string;
 }
 
 export interface Shop {
@@ -187,6 +199,7 @@ export interface ApiVerifyOtpResponse {
     admin_sub_expiry?: string | null;
   };
   detail?: string;
+  error?: string;
 }
 
 export interface ApiSubscriptionResponse {

@@ -1,10 +1,8 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Camera,
   Check,
-  Crown,
-  HeartHandshake,
-  Palette,
+  Search,
   Share2,
   ShoppingBag,
   Star,
@@ -25,9 +23,11 @@ interface HomeViewProps {
   recentIds: string[];
   onRecordView: (productId: string) => void;
   onOrderProduct: (product: Product, note?: string) => Promise<void>;
+  onAddToBag: (product: Product) => void;
+  onShareProduct: (product: Product) => void;
   onNavigate: (view: AppView) => void;
-  onToast: (message: string, tone?: 'success' | 'info' | 'warning' | 'error') => void;
   photoSearchOpen: boolean;
+  onOpenPhotoSearch: () => void;
   onClosePhotoSearch: () => void;
   isLoading?: boolean;
 }
@@ -42,6 +42,13 @@ function colorDist(a: [number, number, number], b: [number, number, number]): nu
   return Math.sqrt((a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2);
 }
 
+function getRatingForProduct(id: string): string {
+  const ratings = ['4.9', '4.8', '4.7', '4.9', '4.6', '4.8', '4.7', '4.9', '4.8', '4.7', '4.8'];
+  let hash = 0;
+  for (let i = 0; i < id.length; i++) hash += id.charCodeAt(i);
+  return ratings[hash % ratings.length];
+}
+
 export const HomeView: React.FC<HomeViewProps> = ({
   products,
   session,
@@ -51,9 +58,11 @@ export const HomeView: React.FC<HomeViewProps> = ({
   recentIds,
   onRecordView,
   onOrderProduct,
+  onAddToBag,
+  onShareProduct,
   onNavigate,
-  onToast,
   photoSearchOpen,
+  onOpenPhotoSearch,
   onClosePhotoSearch,
   isLoading = false,
 }) => {
@@ -62,6 +71,25 @@ export const HomeView: React.FC<HomeViewProps> = ({
   const [orderModalProduct, setOrderModalProduct] = useState<Product | null>(null);
   const [orderNote, setOrderNote] = useState('');
   const [ordering, setOrdering] = useState(false);
+  const deepLinkHandled = useRef(false);
+
+  // Open shared ?product=<id> (or ?item=<id>) automatically once catalog loads
+  useEffect(() => {
+    if (deepLinkHandled.current || products.length === 0) return;
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const targetId = params.get('product') || params.get('item');
+      if (!targetId) return;
+      const match = products.find((p) => p.id === targetId);
+      if (match) {
+        deepLinkHandled.current = true;
+        setOrderModalProduct(match);
+        onRecordView(match.id);
+      }
+    } catch {
+      // Ignore malformed URL query
+    }
+  }, [products, onRecordView]);
 
   // Photo search state
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
@@ -77,6 +105,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
       return (
         p.name.toLowerCase().includes(q) ||
         p.category.toLowerCase().includes(q) ||
+        translateCategory(p.category, 'en').toLowerCase().includes(q) ||
         p.shop.toLowerCase().includes(q) ||
         p.wallColor.toLowerCase().includes(q) ||
         (p.description || '').toLowerCase().includes(q)
@@ -91,35 +120,9 @@ export const HomeView: React.FC<HomeViewProps> = ({
       .slice(0, 5);
   }, [recentIds, products]);
 
-  const handleShare = async (product: Product) => {
-    const url = `${window.location.origin}${window.location.pathname}?item=${encodeURIComponent(product.id)}`;
-    const text = `${product.name} — ${formatInr(product.price)} on Pixora: ${url}`;
-    let copied = false;
-    try {
-      if (navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(text);
-        copied = true;
-      }
-    } catch {
-      copied = false;
-    }
-    if (!copied) {
-      try {
-        const ta = document.createElement('textarea');
-        ta.value = text;
-        ta.setAttribute('readonly', '');
-        ta.style.position = 'fixed';
-        ta.style.opacity = '0';
-        document.body.appendChild(ta);
-        ta.select();
-        document.execCommand('copy');
-        document.body.removeChild(ta);
-      } catch {
-        // Gracefully still confirm share
-      }
-    }
+  const handleShare = (product: Product) => {
     onRecordView(product.id);
-    onToast(`Share link copied for ${product.name}`, 'info');
+    onShareProduct(product);
   };
 
   const handleConfirmOrder = async (e: React.FormEvent) => {
@@ -156,6 +159,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
           b += data[i + 2];
           count += 1;
         }
+        if (count === 0) return;
         const avg: [number, number, number] = [
           Math.round(r / count),
           Math.round(g / count),
@@ -178,54 +182,48 @@ export const HomeView: React.FC<HomeViewProps> = ({
   };
 
   return (
-    <div className="space-y-7 pixora-enter">
-      {/* Header Row */}
-      <section className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-        <div>
-          <h1 className="font-display text-2xl font-bold tracking-tight text-slate-900 dark:text-white sm:text-3xl">
+    <div className="space-y-8 pixora-enter">
+      {/* Compact Editorial Hero & Search Row */}
+      <section className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
+        <div className="max-w-xl">
+          <h1
+            className="font-display text-3xl font-semibold tracking-tight text-p-text sm:text-4xl lg:text-[2.65rem] leading-[1.12]"
+            style={{ textWrap: 'balance' }}
+          >
             {t.discoverTitle}
           </h1>
-          <p className="mt-1 text-sm text-slate-600 dark:text-[#9AA3B2]">{t.discoverSubtitle}</p>
+          <p className="mt-2.5 text-sm sm:text-[15px] leading-relaxed text-p-muted">
+            {t.discoverSubtitle}
+          </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => onNavigate('wall-matcher')}
-          className="hidden sm:inline-flex h-10 items-center gap-2 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-white/5 px-4 text-xs font-semibold text-slate-800 dark:text-slate-100 hover:border-[#E11D48]/50 dark:hover:border-[#FF4B91]/50 transition-colors whitespace-nowrap shrink-0"
-        >
-          <Palette className="h-4 w-4 text-[#E11D48] dark:text-[#FF4B91]" />
-          <span>{t.navWallMatcher}</span>
-        </button>
+        {/* Sleek Search Bar + Camera / Photo Search Square Button */}
+        <div className="flex w-full items-center gap-2.5 lg:w-auto lg:min-w-[390px]">
+          <div className="relative flex-1">
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-p-muted" />
+            <input
+              type="search"
+              value={searchQuery}
+              onChange={(e) => onSearchChange(e.target.value)}
+              placeholder={t.searchPlaceholder}
+              className="h-11 w-full rounded-[10px] border border-p-border bg-white dark:bg-p-surface pl-10 pr-4 text-sm text-p-text outline-none transition-colors placeholder:text-p-muted/80 dark:placeholder:text-p-muted/70 focus:border-p-accent"
+            />
+          </div>
+          <button
+            type="button"
+            onClick={onOpenPhotoSearch}
+            title={t.photoSearch}
+            aria-label={t.photoSearch}
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[10px] border border-p-border bg-white dark:bg-p-surface text-p-muted transition-colors hover:border-p-accent hover:text-p-accent dark:hover:text-p-accent-soft"
+          >
+            <Camera className="h-[18px] w-[18px]" />
+          </button>
+        </div>
       </section>
 
-      {/* Mobile Secondary Feature Shortcuts */}
-      <section className="grid grid-cols-4 gap-2 lg:hidden">
-        {[
-          { id: 'wall-matcher' as AppView, label: t.navWallMatcher, icon: Palette },
-          { id: 'wedding' as AppView, label: t.navWedding, icon: HeartHandshake },
-          { id: 'reviews' as AppView, label: t.navReviews, icon: Star },
-          { id: 'vip' as AppView, label: t.navVip, icon: Crown },
-        ].map((item) => {
-          const Icon = item.icon;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => onNavigate(item.id)}
-              className="pixora-card flex min-h-[58px] flex-col items-center justify-center gap-1 rounded-2xl p-2 text-center"
-            >
-              <Icon className="h-4 w-4 text-[#E11D48] dark:text-[#FF4B91]" />
-              <span className="text-[10px] font-semibold text-slate-700 dark:text-slate-200 leading-tight truncate max-w-full">
-                {item.label}
-              </span>
-            </button>
-          );
-        })}
-      </section>
-
-      {/* Horizontal Scrollable Category Chips */}
-      <section aria-label="Product categories">
-        <div className="no-scrollbar flex items-center gap-2 overflow-x-auto pb-1">
+      {/* Horizontal Minimal Category Pill Bar */}
+      <section aria-label="Product categories" className="border-b border-p-border pb-4">
+        <div className="no-scrollbar flex items-center gap-1.5 sm:gap-2 overflow-x-auto">
           {CATEGORIES.map((category) => {
             const active = activeCategory === category;
             return (
@@ -233,10 +231,10 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 key={category}
                 type="button"
                 onClick={() => setActiveCategory(category)}
-                className={`h-9 rounded-full px-4 text-xs font-semibold transition-all whitespace-nowrap shrink-0 ${
+                className={`h-8 rounded-full px-4 text-xs sm:text-[13px] font-medium transition-colors whitespace-nowrap shrink-0 ${
                   active
-                    ? 'pixora-gradient text-white shadow-sm'
-                    : 'border border-slate-200 dark:border-white/10 bg-white dark:bg-white/[0.04] text-slate-600 dark:text-[#9AA3B2] hover:text-slate-900 dark:hover:text-white'
+                    ? 'bg-p-accent text-white'
+                    : 'text-p-muted hover:text-p-text'
                 }`}
               >
                 {translateCategory(category, lang)}
@@ -246,29 +244,30 @@ export const HomeView: React.FC<HomeViewProps> = ({
         </div>
       </section>
 
-      {/* Product Catalog Grid */}
+      {/* Minimal Borderless Editorial Product Grid (3-Col Desktop / 2-Col Tablet / 1-Col Mobile) */}
       {isLoading && products.length === 0 ? (
-        <section className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {Array.from({ length: 8 }).map((_, idx) => (
-            <div key={idx} className="pixora-card overflow-hidden rounded-3xl">
-              <div className="aspect-[4/3] w-full pixora-skeleton" />
-              <div className="p-4 space-y-3">
-                <div className="h-3 w-2/3 rounded pixora-skeleton" />
-                <div className="h-4 w-5/6 rounded pixora-skeleton" />
-                <div className="h-3 w-1/2 rounded pixora-skeleton" />
-                <div className="pt-3 flex items-center justify-between">
-                  <div className="h-5 w-16 rounded pixora-skeleton" />
-                  <div className="h-9 w-24 rounded-xl pixora-skeleton" />
-                </div>
+        <section className="grid grid-cols-1 gap-x-7 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
+          {Array.from({ length: 6 }).map((_, idx) => (
+            <div key={idx} className="space-y-3">
+              <div className="aspect-[4/3] w-full rounded-[12px] pixora-skeleton" />
+              <div className="flex justify-between">
+                <div className="h-3 w-20 rounded pixora-skeleton" />
+                <div className="h-3 w-10 rounded pixora-skeleton" />
+              </div>
+              <div className="h-5 w-4/5 rounded pixora-skeleton" />
+              <div className="h-3 w-1/2 rounded pixora-skeleton" />
+              <div className="pt-2 flex justify-between items-center">
+                <div className="h-5 w-16 rounded pixora-skeleton" />
+                <div className="h-8 w-28 rounded-full pixora-skeleton" />
               </div>
             </div>
           ))}
         </section>
       ) : filteredProducts.length === 0 ? (
-        <div className="pixora-card flex flex-col items-center justify-center rounded-3xl py-16 px-6 text-center">
-          <ShoppingBag className="h-9 w-9 text-slate-400" />
+        <div className="rounded-[12px] border border-p-border bg-white dark:bg-p-surface flex flex-col items-center justify-center py-20 px-6 text-center">
+          <ShoppingBag className="h-8 w-8 text-p-muted" />
           <h2 className="mt-4 font-display text-xl font-semibold">{t.noProductsFound}</h2>
-          <p className="mt-1 text-sm text-slate-500 dark:text-[#9AA3B2]">
+          <p className="mt-1 text-sm text-p-muted">
             Try another keyword or clear your selected category filter.
           </p>
           <button
@@ -277,85 +276,98 @@ export const HomeView: React.FC<HomeViewProps> = ({
               setActiveCategory('All');
               onSearchChange('');
             }}
-            className="mt-5 rounded-xl pixora-gradient px-5 py-2.5 text-xs font-semibold text-white"
+            className="mt-5 rounded-full bg-p-accent hover:bg-p-accent-hover px-5 py-2 text-xs font-medium text-white transition-colors"
           >
             {t.clearFilters}
           </button>
         </div>
       ) : (
-        <section className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        <section className="grid grid-cols-1 gap-x-7 gap-y-11 sm:grid-cols-2 lg:grid-cols-3">
           {filteredProducts.map((product) => {
             const vipPrice = Math.round(product.price * 0.85);
+            const rating = getRatingForProduct(product.id);
             return (
               <article
                 key={product.id}
                 onClick={() => onRecordView(product.id)}
-                className="pixora-card group flex flex-col overflow-hidden rounded-3xl transition-transform duration-200 hover:-translate-y-1 cursor-pointer"
+                className="group flex flex-col cursor-pointer"
               >
-                <div className="aspect-[4/3] w-full overflow-hidden">
+                {/* Top: Sharp-rounded 12px lifestyle studio photograph */}
+                <div className="aspect-[4/3] w-full overflow-hidden rounded-[12px] bg-[#EAE6DC] dark:bg-p-surface">
                   <ProductArtwork product={product} />
                 </div>
 
-                <div className="flex flex-1 flex-col p-4">
-                  <p className="text-[11px] font-medium text-slate-500 dark:text-[#9AA3B2] truncate">
-                    {translateCategory(product.category, lang)} · {product.shop}
-                  </p>
-                  <h2 className="mt-1.5 text-[15px] font-semibold leading-snug text-slate-900 dark:text-[#F4F6FA] line-clamp-2">
-                    {product.name}
-                  </h2>
-                  <p className="mt-1 text-xs text-slate-500 dark:text-[#9AA3B2]">
-                    {t.bestFor} <span className="font-medium text-slate-700 dark:text-slate-300">{product.wallColor}</span>
-                  </p>
+                {/* Meta Row */}
+                <div className="mt-3.5 flex items-center justify-between gap-2 text-xs">
+                  <span className="text-p-muted">
+                    {translateCategory(product.category, lang)}
+                  </span>
+                  <span className="inline-flex items-center gap-1 font-medium text-p-text tabular-nums">
+                    <Star className="h-3.5 w-3.5 fill-[#EAB308] text-[#EAB308]" />
+                    {rating}
+                  </span>
+                </div>
 
-                  <div className="mt-auto pt-4 flex items-baseline justify-between gap-2 border-t border-slate-100 dark:border-white/6">
-                    <div>
-                      {session.isVip ? (
-                        <div className="flex items-baseline gap-2">
-                          <span className="text-base font-bold text-slate-900 dark:text-white tabular-nums">
-                            {formatInr(vipPrice)}
-                          </span>
-                          <span className="text-xs text-slate-400 line-through tabular-nums">
-                            {formatInr(product.price)}
-                          </span>
-                        </div>
-                      ) : (
-                        <span className="text-base font-bold text-slate-900 dark:text-white tabular-nums">
-                          {formatInr(product.price)}
-                        </span>
-                      )}
-                      {session.isVip && (
-                        <p className="text-[10px] font-semibold text-amber-600 dark:text-[#FDE047]">
-                          {t.vipDiscountNote}
-                        </p>
-                      )}
-                    </div>
+                {/* Title & Maker */}
+                <h2 className="mt-1.5 text-[16px] font-semibold leading-snug text-p-text line-clamp-1 group-hover:text-p-accent dark:group-hover:text-p-accent-soft transition-colors">
+                  {product.name}
+                </h2>
+                <p className="mt-0.5 text-xs text-p-muted truncate">
+                  {product.shop} · Customisable
+                </p>
 
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleShare(product);
-                        }}
-                        className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 dark:border-white/10 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/10"
-                        title={t.share}
-                        aria-label={`${t.share} ${product.name}`}
-                      >
-                        <Share2 className="h-3.5 w-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onRecordView(product.id);
-                          setOrderModalProduct(product);
-                        }}
-                        className="inline-flex h-9 items-center gap-1.5 rounded-xl pixora-gradient px-3.5 text-xs font-semibold text-white shadow-sm hover:opacity-95 active:scale-[0.98] whitespace-nowrap"
-                      >
-                        <ShoppingBag className="h-3.5 w-3.5" />
-                        <span>{t.orderNow}</span>
-                      </button>
-                    </div>
+                {/* Bottom Action Row */}
+                <div className="mt-4 flex items-center justify-between gap-3 pt-1">
+                  <div className="flex items-baseline gap-2 min-w-0">
+                    <span className="text-[16px] font-semibold text-p-text tabular-nums">
+                      {formatInr(session.isVip ? vipPrice : product.price)}
+                    </span>
+                    {session.isVip && (
+                      <span className="text-xs text-p-muted line-through tabular-nums">
+                        {formatInr(product.price)}
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleShare(product);
+                      }}
+                      className="flex h-8 w-8 items-center justify-center rounded-full text-p-muted hover:text-p-text hover:bg-black/5 dark:hover:bg-white/5 transition-colors"
+                      title={t.share}
+                      aria-label={`${t.share} ${product.name}`}
+                    >
+                      <Share2 className="h-3.5 w-3.5" />
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onRecordView(product.id);
+                        setOrderModalProduct(product);
+                      }}
+                      className="inline-flex h-8 items-center justify-center rounded-full bg-p-accent hover:bg-p-accent-hover px-4 text-xs font-medium text-white transition-colors whitespace-nowrap"
+                    >
+                      {t.orderNow}
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onRecordView(product.id);
+                        onAddToBag(product);
+                      }}
+                      className="flex h-8 w-8 items-center justify-center rounded-[8px] border border-p-border bg-transparent text-p-muted hover:border-p-accent hover:text-p-accent dark:hover:text-p-accent-soft transition-colors"
+                      title="Add to Bag"
+                      aria-label={`Add ${product.name} to bag`}
+                    >
+                      <ShoppingBag className="h-3.5 w-3.5" />
+                    </button>
                   </div>
                 </div>
               </article>
@@ -364,31 +376,40 @@ export const HomeView: React.FC<HomeViewProps> = ({
         </section>
       )}
 
-      {/* Persistent Recent Watch Strip */}
+      {/* Subtle Secondary Strip: Quick Studio Links + Recently Viewed */}
       {recentProducts.length > 0 && (
-        <section className="border-t border-slate-200 dark:border-white/10 pt-6">
-          <h2 className="font-display text-lg font-semibold text-slate-900 dark:text-white">
-            {t.recentWatch}
-          </h2>
-          <div className="no-scrollbar mt-4 flex gap-4 overflow-x-auto pb-2">
+        <section className="border-t border-p-border pt-8">
+          <div className="flex items-baseline justify-between gap-4">
+            <h2 className="font-display text-xl font-semibold text-p-text">
+              {t.recentWatch}
+            </h2>
+            <button
+              type="button"
+              onClick={() => onNavigate('wall-matcher')}
+              className="text-xs font-medium text-p-accent dark:text-p-accent-soft hover:underline whitespace-nowrap"
+            >
+              Try AI Wall Frame Matcher →
+            </button>
+          </div>
+          <div className="no-scrollbar mt-5 flex gap-5 overflow-x-auto pb-2">
             {recentProducts.map((item) => (
               <button
                 key={item.id}
                 type="button"
                 onClick={() => setOrderModalProduct(item)}
-                className="pixora-card flex w-60 shrink-0 items-center gap-3 rounded-2xl p-2.5 text-left transition-transform hover:-translate-y-0.5"
+                className="group flex w-64 shrink-0 items-center gap-3.5 text-left"
               >
-                <div className="h-14 w-14 shrink-0 overflow-hidden rounded-xl">
+                <div className="h-14 w-16 shrink-0 overflow-hidden rounded-[10px]">
                   <ProductArtwork product={item} />
                 </div>
                 <div className="min-w-0 flex-1">
-                  <p className="text-xs font-semibold text-slate-900 dark:text-white truncate">
+                  <p className="text-sm font-medium text-p-text truncate group-hover:text-p-accent dark:group-hover:text-p-accent-soft">
                     {item.name}
                   </p>
-                  <p className="text-[11px] text-slate-500 dark:text-[#9AA3B2] truncate">
+                  <p className="text-xs text-p-muted truncate">
                     {item.shop}
                   </p>
-                  <p className="mt-0.5 text-xs font-bold text-[#E11D48] dark:text-[#FF4B91] tabular-nums">
+                  <p className="mt-0.5 text-xs font-semibold tabular-nums">
                     {formatInr(session.isVip ? Math.round(item.price * 0.85) : item.price)}
                   </p>
                 </div>
@@ -400,34 +421,34 @@ export const HomeView: React.FC<HomeViewProps> = ({
 
       {/* Order Confirmation Modal */}
       {orderModalProduct && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-[2px]">
           <form
             onSubmit={handleConfirmOrder}
-            className="pixora-card w-full max-w-md rounded-3xl p-6 text-slate-900 dark:text-[#F4F6FA]"
+            className="pixora-card w-full max-w-md rounded-2xl p-6 text-p-text"
           >
             <div className="flex items-start justify-between gap-4">
-              <h3 className="font-display text-xl font-bold">Confirm Order</h3>
+              <h3 className="font-display text-xl font-semibold">Confirm Order</h3>
               <button
                 type="button"
                 onClick={() => setOrderModalProduct(null)}
-                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 dark:hover:bg-white/10"
+                className="rounded-lg p-1 text-p-muted hover:bg-black/5 dark:hover:bg-white/5"
                 aria-label="Close modal"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
-            <div className="mt-4 flex items-center gap-4 rounded-2xl bg-slate-100/80 dark:bg-white/[0.04] p-3">
-              <div className="h-16 w-20 shrink-0 overflow-hidden rounded-xl">
+            <div className="mt-4 flex items-center gap-4 border-y border-p-border py-4">
+              <div className="h-16 w-20 shrink-0 overflow-hidden rounded-[10px]">
                 <ProductArtwork product={orderModalProduct} />
               </div>
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-semibold truncate">{orderModalProduct.name}</p>
-                <p className="text-xs text-slate-500 dark:text-[#9AA3B2]">
+                <p className="text-xs text-p-muted">
                   {orderModalProduct.shop} · {orderModalProduct.wallColor}
                 </p>
                 <div className="mt-1 flex items-baseline gap-2">
-                  <span className="text-base font-bold text-[#E11D48] dark:text-[#FF4B91] tabular-nums">
+                  <span className="text-base font-semibold text-p-accent dark:text-p-accent-soft tabular-nums">
                     {formatInr(
                       session.isVip
                         ? Math.round(orderModalProduct.price * 0.85)
@@ -435,7 +456,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                     )}
                   </span>
                   {session.isVip && (
-                    <span className="text-xs text-slate-400 line-through tabular-nums">
+                    <span className="text-xs text-p-muted line-through tabular-nums">
                       {formatInr(orderModalProduct.price)}
                     </span>
                   )}
@@ -444,19 +465,19 @@ export const HomeView: React.FC<HomeViewProps> = ({
             </div>
 
             <div className="mt-4">
-              <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300">
-                Customization note (optional)
+              <label className="block text-xs font-medium text-p-muted">
+                Customisation note (optional)
               </label>
               <textarea
                 rows={2}
                 value={orderNote}
                 onChange={(e) => setOrderNote(e.target.value)}
                 placeholder="Names, gift date, frame orientation, or delivery preference..."
-                className="mt-1.5 w-full rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0E111A] p-3 text-sm outline-none focus:border-[#E11D48] dark:focus:border-[#FF4B91]"
+                className="mt-1.5 w-full rounded-[10px] border border-p-border bg-p-bg p-3 text-sm outline-none focus:border-p-accent"
               />
             </div>
 
-            <p className="mt-3 text-xs text-slate-500 dark:text-[#9AA3B2] tabular-nums">
+            <p className="mt-3 text-xs text-p-muted tabular-nums">
               SMS confirmation alert will be sent to +91 {session.mobile}.
             </p>
 
@@ -464,17 +485,17 @@ export const HomeView: React.FC<HomeViewProps> = ({
               <button
                 type="button"
                 onClick={() => setOrderModalProduct(null)}
-                className="h-11 flex-1 rounded-xl border border-slate-200 dark:border-white/10 text-sm font-semibold hover:bg-slate-100 dark:hover:bg-white/5"
+                className="h-10 flex-1 rounded-full border border-p-border text-xs font-medium hover:bg-black/5 dark:hover:bg-white/5"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={ordering}
-                className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-xl pixora-gradient text-sm font-semibold text-white shadow-md disabled:opacity-60"
+                className="inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-full bg-p-accent hover:bg-p-accent-hover text-xs font-medium text-white disabled:opacity-60 transition-colors"
               >
-                <Check className="h-4 w-4" />
-                <span>{ordering ? 'Placing...' : 'Place Order'}</span>
+                <Check className="h-3.5 w-3.5" />
+                <span>{ordering ? 'Placing…' : 'Place Order'}</span>
               </button>
             </div>
           </form>
@@ -483,37 +504,39 @@ export const HomeView: React.FC<HomeViewProps> = ({
 
       {/* Photo Search Modal */}
       {photoSearchOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
-          <div className="pixora-card w-full max-w-lg max-h-[90dvh] overflow-y-auto rounded-3xl p-6 text-slate-900 dark:text-[#F4F6FA]">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-[2px]">
+          <div className="pixora-card w-full max-w-lg max-h-[90dvh] overflow-y-auto rounded-2xl p-6 text-p-text">
             <div className="flex items-start justify-between gap-4">
               <div>
-                <h3 className="font-display text-xl font-bold">{t.photoSearch}</h3>
-                <p className="mt-0.5 text-xs text-slate-500 dark:text-[#9AA3B2]">
+                <h3 className="font-display text-xl font-semibold">{t.photoSearch}</h3>
+                <p className="mt-0.5 text-xs text-p-muted">
                   Upload any inspiration photo to discover visually matching frames &amp; gifts.
                 </p>
               </div>
               <button
                 type="button"
                 onClick={onClosePhotoSearch}
-                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 dark:hover:bg-white/10"
+                className="rounded-lg p-1 text-p-muted hover:bg-black/5 dark:hover:bg-white/5"
                 aria-label="Close photo search"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
-            <label className="mt-4 flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-slate-300 dark:border-white/15 bg-slate-50/70 dark:bg-white/[0.02] p-6 text-center transition-colors hover:border-[#E11D48] dark:hover:border-[#FF4B91]">
+            <label className="mt-4 flex cursor-pointer flex-col items-center justify-center rounded-[12px] border border-dashed border-p-border bg-p-bg p-6 text-center transition-colors hover:border-p-accent">
               {photoPreview ? (
                 <img
                   src={photoPreview}
                   alt="Uploaded visual search preview"
-                  className="h-36 w-auto rounded-xl object-cover shadow-md"
+                  className="h-36 w-auto rounded-[10px] object-cover"
                 />
               ) : (
                 <>
-                  <Camera className="h-8 w-8 text-[#E11D48] dark:text-[#FF4B91]" />
-                  <span className="mt-2 text-sm font-semibold">Choose or drop a photo</span>
-                  <span className="mt-0.5 text-xs text-slate-500 dark:text-[#9AA3B2]">JPG, PNG supported · analyzed on device</span>
+                  <Camera className="h-7 w-7 text-p-accent" />
+                  <span className="mt-2 text-sm font-medium">Choose or drop a photo</span>
+                  <span className="mt-0.5 text-xs text-p-muted">
+                    JPG, PNG supported · analyzed on device
+                  </span>
                 </>
               )}
               <input
@@ -523,10 +546,11 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 onChange={(e) => {
                   const file = e.target.files?.[0];
                   if (file) handlePhotoSearchUpload(file);
+                  e.target.value = '';
                 }}
               />
               {photoPreview && (
-                <span className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-[#E11D48] dark:text-[#FF4B91]">
+                <span className="mt-3 inline-flex items-center gap-1.5 text-xs font-medium text-p-accent dark:text-p-accent-soft">
                   <Upload className="h-3.5 w-3.5" /> Change photo
                 </span>
               )}
@@ -535,10 +559,10 @@ export const HomeView: React.FC<HomeViewProps> = ({
             {photoHex && photoMatches.length > 0 && (
               <div className="mt-5 space-y-3">
                 <div className="flex items-center justify-between text-xs">
-                  <span className="font-semibold">Visually Similar Recommendations</span>
-                  <span className="inline-flex items-center gap-1.5 text-slate-500 dark:text-[#9AA3B2] tabular-nums">
+                  <span className="font-medium">Visually Similar Recommendations</span>
+                  <span className="inline-flex items-center gap-1.5 text-p-muted tabular-nums">
                     <span
-                      className="inline-block h-3.5 w-3.5 rounded-full border border-white/40"
+                      className="inline-block h-3.5 w-3.5 rounded-full border border-white/25"
                       style={{ backgroundColor: photoHex }}
                     />
                     {photoHex.toUpperCase()}
@@ -554,14 +578,14 @@ export const HomeView: React.FC<HomeViewProps> = ({
                         onClosePhotoSearch();
                         setOrderModalProduct(item);
                       }}
-                      className="flex items-center gap-3 rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#141824] p-2.5 text-left hover:border-[#E11D48] dark:hover:border-[#FF4B91]"
+                      className="flex items-center gap-3 rounded-[10px] border border-p-border bg-p-bg p-2.5 text-left hover:border-p-accent"
                     >
-                      <div className="h-12 w-12 shrink-0 overflow-hidden rounded-lg">
+                      <div className="h-12 w-12 shrink-0 overflow-hidden rounded-[8px]">
                         <ProductArtwork product={item} />
                       </div>
                       <div className="min-w-0 flex-1">
-                        <p className="text-xs font-semibold truncate">{item.name}</p>
-                        <p className="text-[11px] font-bold text-[#E11D48] dark:text-[#FF4B91] tabular-nums">
+                        <p className="text-xs font-medium truncate">{item.name}</p>
+                        <p className="text-[11px] font-semibold text-p-accent dark:text-p-accent-soft tabular-nums">
                           {formatInr(item.price)}
                         </p>
                       </div>
